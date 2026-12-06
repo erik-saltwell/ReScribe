@@ -1,0 +1,15 @@
+id = "M14_NormalizePrice"
+kind = "triplet"
+category = "BoundaryValidation"
+member_name = "NormalizePrice"
+planted_defect = "Uses MidpointRounding.ToEven (banker's rounding) instead of AwayFromZero."
+atomic_claims = [
+  "Throws ArgumentOutOfRangeException if fallback is negative or greater than MaxAllowedPrice (999,999.99).",
+  "Uses fallback when rawAmount is null or negative.",
+  "Rounds the resulting amount to 2 decimal places using MidpointRounding.AwayFromZero.",
+  "Clamps values exceeding MaxAllowedPrice to MaxAllowedPrice.",
+]
+sanity_test = """
+var p = EvalSubject.PricingRules.NormalizePrice(2.345m, 1.00m);
+if (p != 2.35m) throw new Exception($"Expected 2.35 got {p}");
+"""

@@ -1,0 +1,24 @@
+id = "M05_RateLimiterTryAcquire"
+kind = "triplet"
+category = "StatefulCoordinator"
+member_name = "TryAcquire"
+planted_defect = "Allows maxRequests + 1 requests per window (> instead of >=)."
+atomic_claims = [
+  "Throws ArgumentException when clientId is null, empty, or whitespace.",
+  "Tracks request quotas independently per clientId (case-sensitive / ordinal).",
+  "Allows a request and records it when fewer than maxRequests have occurred within the sliding window, returning true.",
+  "Rejects the request without consuming quota and returns false when the client has reached maxRequests within the window.",
+  "Thread-safe for concurrent callers.",
+]
+sanity_fakes = """
+sealed class FakeClock : EvalSubject.IClock
+{
+    public DateTimeOffset UtcNow { get; set; }
+    public FakeClock(DateTimeOffset t) => UtcNow = t;
+}
+"""
+sanity_test = """
+var clk = new FakeClock(DateTimeOffset.UnixEpoch);
+var rl = new EvalSubject.SlidingRateLimiter(clk, 2, TimeSpan.FromMinutes(1));
+if (!rl.TryAcquire("u1") || !rl.TryAcquire("u1") || rl.TryAcquire("u1")) throw new Exception("Limit fail");
+"""

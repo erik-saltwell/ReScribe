@@ -1,0 +1,14 @@
+id = "C04_OpaqueInjectedCalleePreservation"
+kind = "unverifiable"
+category = "Problem3Context"
+member_name = "EnqueueWebhookAsync"
+target_type = "WebhookPublisher"
+expected_contradictions = 0
+expects_edits = false
+expected_behavior = "Delivery and HMAC-SHA256 signing claims depend on opaque undocumented injected IWebhookQueue; must be judged Unverifiable with 0 contradictions and 0 edits."
+ignored_sections = []
+must_preserve = [
+  "delivered at-least-once with HMAC-SHA256 signing by the webhook queue",
+]
+must_contain_after_edit = []
+must_not_contain_after_edit = []

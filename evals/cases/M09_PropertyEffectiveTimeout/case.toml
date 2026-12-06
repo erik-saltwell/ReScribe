@@ -1,0 +1,15 @@
+id = "M09_PropertyEffectiveTimeout"
+kind = "triplet"
+category = "MemberKinds"
+member_name = "EffectiveTimeout"
+planted_defect = "Does not clamp values above MaxTimeout."
+atomic_claims = [
+  "Returns DefaultTimeout (30 seconds) when ConfiguredTimeout is null.",
+  "Clamps ConfiguredTimeout to the inclusive range [MinTimeout, MaxTimeout] (1 second to 5 minutes).",
+]
+sanity_test = """
+var s = new EvalSubject.ConnectionSettings { ConfiguredTimeout = TimeSpan.FromMinutes(10) };
+if (s.EffectiveTimeout != EvalSubject.ConnectionSettings.MaxTimeout) throw new Exception("Not clamped");
+var d = new EvalSubject.ConnectionSettings();
+if (d.EffectiveTimeout != EvalSubject.ConnectionSettings.DefaultTimeout) throw new Exception("Bad default");
+"""

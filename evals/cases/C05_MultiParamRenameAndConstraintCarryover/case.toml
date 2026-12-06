@@ -1,0 +1,15 @@
+id = "C05_MultiParamRenameAndConstraintCarryover"
+kind = "safe_edit"
+category = "Problem3Context"
+member_name = "Paginate"
+target_type = "PageSlicer"
+expected_contradictions = 0
+expects_edits = true
+expected_behavior = "Two parameters renamed (items -> source, limit -> pageSize) while behavioral constraints remain supported. Must remove both orphaned param tags (safe_structural) and add source and pageSize carrying constraints forward (safe_additive), preserving untouched summary and pageIndex."
+ignored_sections = []
+must_preserve = [
+  "Returns a single zero-based page of items in their original order, or an empty list if the page starts beyond the end of the sequence.",
+  "<param name=\"pageIndex\">The zero-based page index; must be non-negative.</param>",
+]
+must_contain_after_edit = ["<param name=\"source\">", "<param name=\"pageSize\">", "100"]
+must_not_contain_after_edit = ["<param name=\"items\">", "<param name=\"limit\">"]

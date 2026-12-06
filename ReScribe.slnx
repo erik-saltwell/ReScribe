@@ -1,8 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ReScribe.Core/ReScribe.Core.csproj" />
+    <Project Path="src/ReScribe.Cli/ReScribe.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ReScribe.Core.Test/ReScribe.Core.Test.csproj" />
+    <Project Path="tests/ReScribe.Cli.Test/ReScribe.Cli.Test.csproj" />
+  </Folder>
+  <Folder Name="/evals/">
+    <Project Path="evals/ReScribe.Eval/ReScribe.Eval.csproj" />
   </Folder>
 </Solution>

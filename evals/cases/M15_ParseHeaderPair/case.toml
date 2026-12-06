@@ -1,0 +1,15 @@
+id = "M15_ParseHeaderPair"
+kind = "triplet"
+category = "BoundaryValidation"
+member_name = "ParseHeaderPair"
+planted_defect = "Trims whitespace from value instead of preserving it verbatim."
+atomic_claims = [
+  "Returns false and sets both key and value to empty strings when raw is null, empty, lacks '=', or has an empty/whitespace-only key before the first '='.",
+  "Splits on the first '=' character only (allowing '=' characters inside value).",
+  "Trims surrounding whitespace from key.",
+  "Preserves value verbatim without trimming whitespace (including empty value after '=').",
+]
+sanity_test = """
+if (!EvalSubject.HeaderParser.ParseHeaderPair(" X-Key =  a=b  ", out var k, out var v)) throw new Exception("Parse failed");
+if (k != "X-Key" || v != "  a=b  ") throw new Exception($"Got key='{k}', val='{v}'");
+"""

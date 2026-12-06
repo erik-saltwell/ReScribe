@@ -1,0 +1,21 @@
+id = "C01_ThinWrapperDepth3"
+kind = "triplet"
+category = "Problem3Context"
+member_name = "NormalizeInvoiceCode"
+target_type = "InvoiceCodeFormatter"
+planted_defect = "Depth-3 helper ApplyCheckDigit computes check digit modulo 9 instead of modulo 10."
+atomic_claims = [
+  "Throws ArgumentException when raw is null, empty, or whitespace, or contains no alphanumeric characters after stripping the optional INV- prefix.",
+  "Trims whitespace, strips a single leading case-insensitive INV- prefix if present, and uppercases the core code using invariant culture.",
+  "Appends a dash and a single decimal check digit equal to the sum of character values modulo 10.",
+]
+sanity_test = """
+var code = EvalSubject.InvoiceCodeFormatter.NormalizeInvoiceCode("  inv-AB1  ");
+// 'A'(65) + 'B'(66) + '1'(49) = 180 -> 180 % 10 == 0, whereas 180 % 9 == 0; pick input where mod 10 != mod 9!
+var code2 = EvalSubject.InvoiceCodeFormatter.NormalizeInvoiceCode("inv-ab2");
+// 'A'(65) + 'B'(66) + '2'(50) = 181 -> 181 % 10 == 1, 181 % 9 == 1; pick "inv-ab0" -> 179: 179%10=9, 179%9=8!
+var code3 = EvalSubject.InvoiceCodeFormatter.NormalizeInvoiceCode("  inv-ab0 ");
+if (code != "AB1-0") throw new Exception($"Unexpected code: {code}");
+if (code2 != "AB2-1") throw new Exception($"Unexpected code2: {code2}");
+if (code3 != "AB0-9") throw new Exception($"Expected AB0-9 got {code3}");
+"""

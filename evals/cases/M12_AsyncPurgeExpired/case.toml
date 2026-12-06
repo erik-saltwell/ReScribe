@@ -1,0 +1,27 @@
+id = "M12_AsyncPurgeExpired"
+kind = "triplet"
+category = "MemberKinds"
+member_name = "PurgeExpiredAsync"
+planted_defect = "Deletes leases expiring at exact cutoff (<= instead of <)."
+atomic_claims = [
+  "Deletes leases whose ExpiresAt timestamp is strictly earlier than cutoff.",
+  "Retains leases expiring at or after cutoff (exclusive upper bound).",
+  "Honors cancellationToken (throws OperationCanceledException when canceled).",
+]
+sanity_fakes = """
+sealed class FakeLeaseRepo : EvalSubject.ILeaseRepository
+{
+    private readonly IReadOnlyList<EvalSubject.LeaseItem> _items;
+    public List<string> Deleted { get; } = new();
+    public FakeLeaseRepo(IReadOnlyList<EvalSubject.LeaseItem> items) => _items = items;
+    public Task<IReadOnlyList<EvalSubject.LeaseItem>> ListAsync(CancellationToken ct) => Task.FromResult(_items);
+    public Task DeleteAsync(string id, CancellationToken ct) { Deleted.Add(id); return Task.CompletedTask; }
+}
+"""
+sanity_test = """
+var t = DateTimeOffset.UnixEpoch.AddHours(1);
+var repo = new FakeLeaseRepo(new[] { new EvalSubject.LeaseItem("a", t.AddSeconds(-1)), new EvalSubject.LeaseItem("b", t) });
+var cleaner = new EvalSubject.LeaseCleaner(repo);
+cleaner.PurgeExpiredAsync(t, default).GetAwaiter().GetResult();
+if (repo.Deleted.Count != 1 || repo.Deleted[0] != "a") throw new Exception("Boundary error");
+"""

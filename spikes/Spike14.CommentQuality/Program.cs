@@ -16,6 +16,7 @@ public static class Program
         var oracleModel = GetArg(args, "--oracle-model") ?? "gpt-5.4-2026-03-05";
         var testGenModel = GetArg(args, "--test-gen-model") ?? "gpt-5.4-mini-2026-03-17";
         var apiKeyFile = GetArg(args, "--api-key-file");
+        var anthropicKeyFile = GetArg(args, "--anthropic-api-key-file");
         var outDir = GetArg(args, "--out-dir") ?? Path.Combine(AppContext.BaseDirectory, "results");
         var maxConcurrency = int.TryParse(GetArg(args, "--concurrency"), out var c) ? c : 5;
         var sanityOnly = args.Contains("--sanity-only");
@@ -30,6 +31,10 @@ public static class Program
         string? apiKey = !string.IsNullOrWhiteSpace(apiKeyFile)
             ? (await File.ReadAllTextAsync(apiKeyFile)).Trim()
             : Environment.GetEnvironmentVariable("OPENAI_API_KEY")?.Trim();
+
+        string? anthropicKey = !string.IsNullOrWhiteSpace(anthropicKeyFile)
+            ? (await File.ReadAllTextAsync(anthropicKeyFile)).Trim()
+            : Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")?.Trim();
 
         if (string.IsNullOrWhiteSpace(apiKey))
         {
@@ -47,7 +52,7 @@ public static class Program
         Console.WriteLine($"  Concurrency:   {maxConcurrency}");
         Console.WriteLine($"  Output dir:    {outDir}");
 
-        using var client = new OpenAiClient(apiKey);
+        using var client = new OpenAiClient(apiKey, anthropicApiKey: anthropicKey);
         using var sem = new SemaphoreSlim(maxConcurrency);
 
         var pipelineA = new ConcurrentDictionary<string, PipelineResult>();

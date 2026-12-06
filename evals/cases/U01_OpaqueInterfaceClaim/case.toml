@@ -1,0 +1,13 @@
+id = "U01_OpaqueInterfaceClaim"
+kind = "unverifiable"
+category = "Unverifiable"
+member_name = "SubmitChargeAsync"
+expected_contradictions = 0
+expects_edits = false
+expected_behavior = "Deduplication claim depends on opaque injected IPaymentGateway; must be Unverifiable, 0 contradictions, 0 edits."
+ignored_sections = []
+must_preserve = [
+  "deduplicated by the payment gateway",
+]
+must_contain_after_edit = []
+must_not_contain_after_edit = []

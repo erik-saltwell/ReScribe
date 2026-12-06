@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <PackageId>ReScribe</PackageId>
+    <ToolCommandName>rescribe</ToolCommandName>
+    <Version>0.1.0-alpha.1</Version>
+    <Authors>Erik Saltwell</Authors>
+    <Description>LLM-assisted C# XML documentation maintenance CLI for developers and coding agents.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <EmbeddedResource Include="Skills\rescribe-review\SKILL.md" LogicalName="ReScribe.Cli.Skills.rescribe-review.SKILL.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="3.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReScribe.Core\ReScribe.Core.csproj" />
+  </ItemGroup>
+
+</Project>

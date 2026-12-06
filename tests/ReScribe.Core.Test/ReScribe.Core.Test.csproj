@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ReScribe.Core\ReScribe.Core.csproj" />
+    <ProjectReference Include="..\..\evals\ReScribe.Eval\ReScribe.Eval.csproj" />
   </ItemGroup>
 
 </Project>

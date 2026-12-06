@@ -1,0 +1,17 @@
+id = "M01_NormalizeTagBatch"
+kind = "triplet"
+category = "DataProcessing"
+member_name = "NormalizeTagBatch"
+planted_defect = "Does not deduplicate case-insensitively (retains duplicate entries after lowercasing)."
+atomic_claims = [
+  "Throws ArgumentNullException if rawTags is null.",
+  "Ignores null, empty, and whitespace-only entries.",
+  "Trims surrounding whitespace and converts tags to lowercase (invariant).",
+  "Deduplicates tags case-insensitively.",
+  "Returns results sorted in ascending ordinal (lexicographical) order.",
+]
+sanity_test = """
+var c = new EvalSubject.TagCatalog();
+var res = c.NormalizeTagBatch(new string?[] { " Beta ", "alpha", "ALPHA", null, "   " });
+if (res.Count != 2 || res[0] != "alpha" || res[1] != "beta") throw new Exception("Mismatch");
+"""

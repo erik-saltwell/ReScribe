@@ -1,0 +1,19 @@
+id = "M10_IndexerSparseMatrix"
+kind = "triplet"
+category = "MemberKinds"
+member_name = "this[int, int]"
+planted_defect = "Throws KeyNotFoundException when reading an unset coordinate instead of returning 0.0."
+atomic_claims = [
+  "Gets or sets the cell value at the zero-based (row, col) coordinate.",
+  "Throws ArgumentOutOfRangeException if row is outside [0, RowCount) or col is outside [0, ColumnCount).",
+  "Returns 0.0 for unset coordinates.",
+  "Setting a cell to 0.0 clears the stored non-zero entry (updating NonZeroCount accordingly).",
+]
+sanity_test = """
+var m = new EvalSubject.SparseMatrix(3, 3);
+if (m[1, 2] != 0.0) throw new Exception("Expected 0");
+m[1, 2] = 5.5;
+if (m.NonZeroCount != 1 || m[1, 2] != 5.5) throw new Exception("Set failed");
+m[1, 2] = 0.0;
+if (m.NonZeroCount != 0) throw new Exception("Clear failed");
+"""

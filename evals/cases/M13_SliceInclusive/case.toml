@@ -1,0 +1,15 @@
+id = "M13_SliceInclusive"
+kind = "triplet"
+category = "BoundaryValidation"
+member_name = "SliceInclusive"
+planted_defect = "Treats end as exclusive (omits items[end])."
+atomic_claims = [
+  "Throws ArgumentNullException if items is null.",
+  "Throws ArgumentOutOfRangeException if start < 0, end < start, or end >= items.Count.",
+  "Returns a new list containing elements from index start through index end inclusive, preserving order.",
+  "Does not mutate the input list.",
+]
+sanity_test = """
+var r = EvalSubject.SequenceWindow.SliceInclusive(new[] { 10, 20, 30 }, 1, 2);
+if (r.Count != 2 || r[0] != 20 || r[1] != 30) throw new Exception("Inclusive failed");
+"""

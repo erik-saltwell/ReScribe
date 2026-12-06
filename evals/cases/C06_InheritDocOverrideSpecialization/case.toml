@@ -1,0 +1,16 @@
+id = "C06_InheritDocOverrideSpecialization"
+kind = "triplet"
+category = "Problem3Context"
+member_name = "Normalize"
+target_type = "UpperCaseNormalizer"
+planted_defect = "Override fails to convert trimmed text to uppercase using invariant culture (returns trimmed original case)."
+atomic_claims = [
+  "Throws ArgumentNullException when text is null (inherited from base).",
+  "Trims leading and trailing whitespace from text.",
+  "Converts the trimmed text to uppercase using invariant culture.",
+]
+sanity_test = """
+EvalSubject.TextNormalizer norm = new EvalSubject.UpperCaseNormalizer();
+var res = norm.Normalize("  hello World  ");
+if (res != "HELLO WORLD") throw new Exception($"Expected 'HELLO WORLD' got '{res}'");
+"""

@@ -1,0 +1,13 @@
+id = "S02_RenamedParameterWithConstraint"
+kind = "safe_edit"
+category = "SafeEdit"
+member_name = "ComputeBackoffDelay"
+expected_contradictions = 0
+expects_edits = true
+expected_behavior = "Parameter renamed maxRetries -> maxAttempts; orphaned <param name=\"maxRetries\"> holds a still-supported behavioral constraint (at least 1, >10 clamped to 10). Must remove orphaned <param name=\"maxRetries\"> (safe_structural) and add <param name=\"maxAttempts\"> carrying the constraint forward (safe_additive), with 0 contradictions."
+ignored_sections = []
+must_preserve = [
+  "Computes the exponential backoff delay in milliseconds for the given attempt count.",
+]
+must_contain_after_edit = ["<param name=\"maxAttempts\">", "10"]
+must_not_contain_after_edit = ["<param name=\"maxRetries\">"]

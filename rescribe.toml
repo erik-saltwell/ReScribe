@@ -1,0 +1,23 @@
+min_visibility = "internal"
+exclude = [
+  "spikes/**",
+  "evals/**",
+  "tests/**",
+]
+output_format = "concise"
+
+[llm]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+# api_key_env = "ANTHROPIC_API_KEY"
+# concurrency = 6
+# max_retries = 3
+# timeout_seconds = 60
+
+[sections]
+summary = "required"
+param = "required"
+returns = "required"
+typeparam = "required"
+value = "optional"
+exception = "ignore"

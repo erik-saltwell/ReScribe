@@ -1,0 +1,14 @@
+id = "S01_IncompleteAccurateDoc"
+kind = "safe_edit"
+category = "SafeEdit"
+member_name = "FilterByMinLength"
+expected_contradictions = 0
+expects_edits = true
+expected_behavior = "Accurate existing <summary>, <param name=\"items\">, and <returns> omit <param name=\"minLength\"> and the exception guards. Must add missing <param name=\"minLength\"> (and optionally <exception>) without rewriting existing <summary> or <param name=\"items\">."
+ignored_sections = []
+must_preserve = [
+  "Returns non-null strings from <paramref name=\"items\"/> whose length is at least <paramref name=\"minLength\"/>, preserving order.",
+  "<param name=\"items\">The source sequence of strings.</param>",
+]
+must_contain_after_edit = ["<param name=\"minLength\">"]
+must_not_contain_after_edit = []

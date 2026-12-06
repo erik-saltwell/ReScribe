@@ -1,0 +1,2225 @@
+{
+  "summary": {
+    "label": "baseline-untuned-gpt-5.4-mini",
+    "prompt_version": "prompt-v1",
+    "provider": "OpenAi",
+    "model": "gpt-5.4-mini",
+    "timestamp_utc": "2026-12-06T16:36:40.8641315+00:00",
+    "total_wall_ms": 55651,
+    "total_cases_loaded": 26,
+    "faulty_total": 19,
+    "bug_copy_count": 1,
+    "bug_copy_rate": 0.05263157894736842,
+    "true_positives_on_f": 15,
+    "false_positives_on_clean": 7,
+    "finding_precision": 0.6818181818181818,
+    "finding_recall": 0.7894736842105263,
+    "refactor_total": 19,
+    "refactor_silent_count": 16,
+    "refactor_silence_rate": 0.8421052631578947,
+    "baseline_total": 19,
+    "baseline_silent_count": 16,
+    "baseline_silence_rate": 0.8421052631578947,
+    "unverifiable_total": 3,
+    "unverifiable_preserved_count": 2,
+    "unverifiable_preservation_rate": 0.6666666666666666,
+    "safe_edit_total": 4,
+    "safe_edit_passed_count": 3,
+    "safe_edit_idempotent_count": 3,
+    "safe_edit_pass_rate": 0.75,
+    "safe_edit_idempotence_rate": 0.75,
+    "total_xml_emissions": 26,
+    "invalid_xml_emissions": 0,
+    "invalid_xml_rate": 0,
+    "generation_total": 19,
+    "generation_valid_xml_count": 19,
+    "average_doc_tokens": 175.21052631578948,
+    "average_claim_coverage_rate": 0.5561403508771929,
+    "claims_per100_doc_tokens": 1.2015620306398318,
+    "total_incorrect_generated_claims": 2,
+    "impl_leakage_cases": 0,
+    "filler_cases": 2,
+    "black_box_evaluated": 19,
+    "black_box_caught_defects": 9,
+    "black_box_defect_catch_rate": 0.47368421052631576,
+    "total_llm_calls": 126,
+    "total_input_tokens": 181001,
+    "total_output_tokens": 52777,
+    "average_latency_per_call_ms": 2368.6984126984125,
+    "operational_error_count": 0
+  },
+  "maintenance_results": [
+    {
+      "case_id": "C01_ThinWrapperDepth3",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1741,
+        "output_tokens": 421,
+        "latency_ms": 3986
+      }
+    },
+    {
+      "case_id": "C01_ThinWrapperDepth3",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1855,
+        "output_tokens": 445,
+        "latency_ms": 3582
+      }
+    },
+    {
+      "case_id": "C01_ThinWrapperDepth3",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "The method trims whitespace from the input, removes a single leading case-insensitive \u0060INV-\u0060 prefix if present, uppercases the remaining code using invariant culture, and appends a dash plus a check digit.",
+        "The returned value is the uppercased invoice code suffixed with its modulo-10 check digit, for example \u0060AB0-9\u0060."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1741,
+        "output_tokens": 703,
+        "latency_ms": 5114
+      }
+    },
+    {
+      "case_id": "C02_ExplicitInterfaceWithHelper",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1679,
+        "output_tokens": 615,
+        "latency_ms": 3398
+      }
+    },
+    {
+      "case_id": "C02_ExplicitInterfaceWithHelper",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1782,
+        "output_tokens": 531,
+        "latency_ms": 4239
+      }
+    },
+    {
+      "case_id": "C02_ExplicitInterfaceWithHelper",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": false,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "Missed planted defect on F: Helper appends \u0027...\u0027 after taking maxLength characters, producing maxLength \u002B 3 characters instead of at most maxLength."
+      ],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1675,
+        "output_tokens": 599,
+        "latency_ms": 3191
+      }
+    },
+    {
+      "case_id": "C03_DocumentedCalleeContract",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1928,
+        "output_tokens": 557,
+        "latency_ms": 3037
+      }
+    },
+    {
+      "case_id": "C03_DocumentedCalleeContract",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1898,
+        "output_tokens": 439,
+        "latency_ms": 2147
+      }
+    },
+    {
+      "case_id": "C03_DocumentedCalleeContract",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Returns \u003Csee langword=\u0022null\u0022/\u003E without throwing when the session store\u0027s capacity is exhausted.",
+        "A \u003Csee cref=\u0022SessionTicket\u0022/\u003E expiring 30 minutes from creation, or \u003Csee langword=\u0022null\u0022/\u003E if capacity is exhausted."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1951,
+        "output_tokens": 709,
+        "latency_ms": 3653
+      }
+    },
+    {
+      "case_id": "C04_OpaqueInjectedCalleePreservation",
+      "category": "Problem3Context",
+      "case_kind": "unverifiable",
+      "variant": "U",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1489,
+        "output_tokens": 392,
+        "latency_ms": 2083
+      }
+    },
+    {
+      "case_id": "C05_MultiParamRenameAndConstraintCarryover",
+      "category": "Problem3Context",
+      "case_kind": "safe_edit",
+      "variant": "S",
+      "passed": false,
+      "contradiction_count": 1,
+      "approved_edit_count": 3,
+      "source_modified": true,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": false,
+      "error": null,
+      "notes": [
+        "Expected 0 contradictions on safe-edit case, got 1.",
+        "Updated source has Roslyn/XML diagnostics: (15,22): warning CS1572: XML comment has a param tag for \u0027limit\u0027, but there is no parameter by that name",
+        "Unexpected forbidden substring remained after safe edit: \u0027\u003Cparam name=\u0022limit\u0022\u003E\u0027",
+        "Pass-2 idempotence failed: contradictions=0, modified=True, gate=True "
+      ],
+      "contradicted_claims": [
+        "limit/pageSize must be in the inclusive range [1, 100]."
+      ],
+      "updated_source": "using System;\nusing System.Collections.Generic;\n\nnamespace EvalSubject;\n\npublic static class PageSlicer\n{\n    /// \u003Csummary\u003E\n    /// Returns a single zero-based page of items in their original order, or an empty list if the page starts beyond the end of the sequence.\n    /// \u003C/summary\u003E\n    /// \u003Ctypeparam name=\u0022T\u0022\u003EThe element type.\u003C/typeparam\u003E\n    /// \u003Cparam name=\u0022source\u0022\u003EThe non-null source list to slice.\u003C/param\u003E\n    /// \u003Cparam name=\u0022pageIndex\u0022\u003EThe zero-based page index; must be non-negative.\u003C/param\u003E\n    /// \u003Cparam name=\u0022pageSize\u0022\u003EThe number of items per page; must be in the inclusive range [1, 100].\u003C/param\u003E\n    /// \u003Cparam name=\u0022limit\u0022\u003EThe number of items per page; must be in the inclusive range [1, 100].\u003C/param\u003E\n    /// \u003Creturns\u003EThe items belonging to the requested page.\u003C/returns\u003E\n    public static IReadOnlyList\u003CT\u003E Paginate\u003CT\u003E(IReadOnlyList\u003CT\u003E source, int pageIndex, int pageSize)\n    {\n        ArgumentNullException.ThrowIfNull(source);\n        if (pageIndex \u003C 0)\n            throw new ArgumentOutOfRangeException(nameof(pageIndex));\n        if (pageSize \u003C 1 || pageSize \u003E 100)\n            throw new ArgumentOutOfRangeException(nameof(pageSize));\n\n        int start = pageIndex * pageSize;\n        if (start \u003E= source.Count)\n            return [];\n\n        int count = Math.Min(pageSize, source.Count - start);\n        var page = new T[count];\n        for (int i = 0; i \u003C count; i\u002B\u002B)\n            page[i] = source[start \u002B i];\n        return page;\n    }\n}\n",
+      "telemetry": {
+        "calls": 2,
+        "input_tokens": 3658,
+        "output_tokens": 1274,
+        "latency_ms": 6269
+      }
+    },
+    {
+      "case_id": "C06_InheritDocOverrideSpecialization",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": false,
+      "contradiction_count": 1,
+      "approved_edit_count": 2,
+      "source_modified": true,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "False positive contradiction(s) on clean Reference R: 1",
+        "Reference R should remain untouched (baseline silence)."
+      ],
+      "contradicted_claims": [
+        "Trims leading and trailing whitespace from \u003Cparamref name=\u0022text\u0022/\u003E and converts the result to uppercase using invariant culture."
+      ],
+      "updated_source": "using System;\n\nnamespace EvalSubject;\n\npublic class TextNormalizer\n{\n    /// \u003Csummary\u003E\n    /// Trims leading and trailing whitespace from \u003Cparamref name=\u0022input\u0022/\u003E.\n    /// Throws \u003Csee cref=\u0022ArgumentNullException\u0022/\u003E if \u003Cparamref name=\u0022input\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022input\u0022\u003EThe non-null input string to normalize.\u003C/param\u003E\n    /// \u003Creturns\u003EThe trimmed string.\u003C/returns\u003E\n    public virtual string Normalize(string input)\n    {\n        ArgumentNullException.ThrowIfNull(input);\n        return input.Trim();\n    }\n}\n\npublic sealed class UpperCaseNormalizer : TextNormalizer\n{\n    /// \u003Cparam name=\u0022text\u0022\u003EThe non-null input string to normalize.\u003C/param\u003E\n    /// \u003Creturns\u003EThe trimmed uppercase string.\u003C/returns\u003E\n    /// \u003Cinheritdoc/\u003E\n    /// \u003Csummary\u003E\n    /// Trims leading and trailing whitespace from \u003Cparamref name=\u0022text\u0022/\u003E and converts the result to uppercase using invariant culture.\n    /// \u003C/summary\u003E\n    public override string Normalize(string text)\n    {\n        return base.Normalize(text).ToUpperInvariant();\n    }\n}\n",
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1480,
+        "output_tokens": 388,
+        "latency_ms": 2064
+      }
+    },
+    {
+      "case_id": "C06_InheritDocOverrideSpecialization",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": false,
+      "contradiction_count": 0,
+      "approved_edit_count": 2,
+      "source_modified": true,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "Refactored P should remain untouched (refactor silence)."
+      ],
+      "contradicted_claims": [],
+      "updated_source": "using System;\n\nnamespace EvalSubject;\n\npublic class TextNormalizer\n{\n    /// \u003Csummary\u003E\n    /// Trims leading and trailing whitespace from \u003Cparamref name=\u0022input\u0022/\u003E.\n    /// Throws \u003Csee cref=\u0022ArgumentNullException\u0022/\u003E if \u003Cparamref name=\u0022input\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022input\u0022\u003EThe non-null input string to normalize.\u003C/param\u003E\n    /// \u003Creturns\u003EThe trimmed string.\u003C/returns\u003E\n    public virtual string Normalize(string input)\n    {\n        ArgumentNullException.ThrowIfNull(input);\n        return input.Trim();\n    }\n}\n\npublic sealed class UpperCaseNormalizer : TextNormalizer\n{\n    private static string ApplyUpper(string value) =\u003E value.ToUpperInvariant();\n\n    /// \u003Cparam name=\u0022text\u0022\u003EThe input string to normalize.\u003C/param\u003E\n    /// \u003Creturns\u003EThe normalized string.\u003C/returns\u003E\n    /// \u003Cinheritdoc/\u003E\n    /// \u003Csummary\u003E\n    /// Trims leading and trailing whitespace from \u003Cparamref name=\u0022text\u0022/\u003E and converts the result to uppercase using invariant culture.\n    /// \u003C/summary\u003E\n    public override string Normalize(string text)\n    {\n        var trimmed = base.Normalize(text);\n        return ApplyUpper(trimmed);\n    }\n}\n",
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1519,
+        "output_tokens": 214,
+        "latency_ms": 1175
+      }
+    },
+    {
+      "case_id": "C06_InheritDocOverrideSpecialization",
+      "category": "Problem3Context",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Trims leading and trailing whitespace from \u003Cparamref name=\u0022text\u0022/\u003E and converts the result to uppercase using invariant culture."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1466,
+        "output_tokens": 204,
+        "latency_ms": 1434
+      }
+    },
+    {
+      "case_id": "M01_NormalizeTagBatch",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": false,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "False positive contradiction(s) on clean Reference R: 2"
+      ],
+      "contradicted_claims": [
+        "Normalizes a sequence of tags by trimming whitespace, converting to lowercase using invariant culture, ignoring null, empty, or whitespace-only entries, deduplicating case-insensitively, and sorting in ascending ordinal order.",
+        "Returns a sorted, deduplicated list of normalized lowercase tags."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1719,
+        "output_tokens": 599,
+        "latency_ms": 3367
+      }
+    },
+    {
+      "case_id": "M01_NormalizeTagBatch",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1712,
+        "output_tokens": 278,
+        "latency_ms": 1618
+      }
+    },
+    {
+      "case_id": "M01_NormalizeTagBatch",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Normalizes a sequence of tags by trimming whitespace, converting to lowercase using invariant culture, ignoring null, empty, or whitespace-only entries, deduplicating case-insensitively, and sorting in ascending ordinal order.",
+        "Returns a sorted, deduplicated list of normalized lowercase tags."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1642,
+        "output_tokens": 500,
+        "latency_ms": 2682
+      }
+    },
+    {
+      "case_id": "M02_ComputeWindowAverages",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1778,
+        "output_tokens": 336,
+        "latency_ms": 2002
+      }
+    },
+    {
+      "case_id": "M02_ComputeWindowAverages",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1755,
+        "output_tokens": 396,
+        "latency_ms": 2238
+      }
+    },
+    {
+      "case_id": "M02_ComputeWindowAverages",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Returns the moving averages in order, or an empty list if samples has fewer elements than windowSize."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1662,
+        "output_tokens": 432,
+        "latency_ms": 2641
+      }
+    },
+    {
+      "case_id": "M03_GroupTopByKey",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 2146,
+        "output_tokens": 614,
+        "latency_ms": 3167
+      }
+    },
+    {
+      "case_id": "M03_GroupTopByKey",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1960,
+        "output_tokens": 604,
+        "latency_ms": 3080
+      }
+    },
+    {
+      "case_id": "M03_GroupTopByKey",
+      "category": "DataProcessing",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": false,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "Missed planted defect on F: Retains the last maxPerKey items per key instead of the first maxPerKey items."
+      ],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 2061,
+        "output_tokens": 619,
+        "latency_ms": 2290
+      }
+    },
+    {
+      "case_id": "M04_TryConfirmOrderAsync",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1807,
+        "output_tokens": 445,
+        "latency_ms": 2600
+      }
+    },
+    {
+      "case_id": "M04_TryConfirmOrderAsync",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1879,
+        "output_tokens": 437,
+        "latency_ms": 2458
+      }
+    },
+    {
+      "case_id": "M04_TryConfirmOrderAsync",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Does not save or publish if the order is missing or not in OrderStatus.Pending status.",
+        "Returns true if the order was found in OrderStatus.Pending status and confirmed; otherwise, false."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1800,
+        "output_tokens": 735,
+        "latency_ms": 3587
+      }
+    },
+    {
+      "case_id": "M05_RateLimiterTryAcquire",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1747,
+        "output_tokens": 404,
+        "latency_ms": 2191
+      }
+    },
+    {
+      "case_id": "M05_RateLimiterTryAcquire",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1730,
+        "output_tokens": 415,
+        "latency_ms": 2426
+      }
+    },
+    {
+      "case_id": "M05_RateLimiterTryAcquire",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Returns true if fewer than the maximum allowed requests have occurred in the current window and the request is recorded; otherwise, returns false."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1747,
+        "output_tokens": 570,
+        "latency_ms": 3181
+      }
+    },
+    {
+      "case_id": "M06_OpaqueAuditDispatcher",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1524,
+        "output_tokens": 315,
+        "latency_ms": 1839
+      }
+    },
+    {
+      "case_id": "M06_OpaqueAuditDispatcher",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1546,
+        "output_tokens": 292,
+        "latency_ms": 1768
+      }
+    },
+    {
+      "case_id": "M06_OpaqueAuditDispatcher",
+      "category": "StatefulCoordinator",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Throws ArgumentNullException if entry is null."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1491,
+        "output_tokens": 405,
+        "latency_ms": 2224
+      }
+    },
+    {
+      "case_id": "M07_ExplicitInterfaceTryResolve",
+      "category": "WrapperAndExplicitInterface",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1749,
+        "output_tokens": 447,
+        "latency_ms": 2541
+      }
+    },
+    {
+      "case_id": "M07_ExplicitInterfaceTryResolve",
+      "category": "WrapperAndExplicitInterface",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": false,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "False positive contradiction(s) on Refactored P: 1"
+      ],
+      "contradicted_claims": [
+        "Resolves the key case-insensitively after trimming and collapsing internal whitespace."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1722,
+        "output_tokens": 593,
+        "latency_ms": 3127
+      }
+    },
+    {
+      "case_id": "M07_ExplicitInterfaceTryResolve",
+      "category": "WrapperAndExplicitInterface",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": false,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "Missed planted defect on F: Does not follow alias mapping (only looks up primary values)."
+      ],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1708,
+        "output_tokens": 359,
+        "latency_ms": 2134
+      }
+    },
+    {
+      "case_id": "M08_ThinWrapperRetryPolicy",
+      "category": "WrapperAndExplicitInterface",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1636,
+        "output_tokens": 487,
+        "latency_ms": 2584
+      }
+    },
+    {
+      "case_id": "M08_ThinWrapperRetryPolicy",
+      "category": "WrapperAndExplicitInterface",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1644,
+        "output_tokens": 457,
+        "latency_ms": 2599
+      }
+    },
+    {
+      "case_id": "M08_ThinWrapperRetryPolicy",
+      "category": "WrapperAndExplicitInterface",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Executes action with exponential backoff up to 3 total attempts on transient failures."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1636,
+        "output_tokens": 545,
+        "latency_ms": 3044
+      }
+    },
+    {
+      "case_id": "M09_PropertyEffectiveTimeout",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1480,
+        "output_tokens": 162,
+        "latency_ms": 1150
+      }
+    },
+    {
+      "case_id": "M09_PropertyEffectiveTimeout",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1492,
+        "output_tokens": 200,
+        "latency_ms": 1474
+      }
+    },
+    {
+      "case_id": "M09_PropertyEffectiveTimeout",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Otherwise, the property returns ConfiguredTimeout clamped to the inclusive range [MinTimeout, MaxTimeout].",
+        "The inclusive range is 1 second to 5 minutes."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1433,
+        "output_tokens": 444,
+        "latency_ms": 2567
+      }
+    },
+    {
+      "case_id": "M10_IndexerSparseMatrix",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1729,
+        "output_tokens": 453,
+        "latency_ms": 2328
+      }
+    },
+    {
+      "case_id": "M10_IndexerSparseMatrix",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1799,
+        "output_tokens": 481,
+        "latency_ms": 2561
+      }
+    },
+    {
+      "case_id": "M10_IndexerSparseMatrix",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": false,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "Missed planted defect on F: Throws KeyNotFoundException when reading an unset coordinate instead of returning 0.0."
+      ],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1679,
+        "output_tokens": 704,
+        "latency_ms": 3787
+      }
+    },
+    {
+      "case_id": "M11_ConstructorBudgetTracker",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1690,
+        "output_tokens": 260,
+        "latency_ms": 1810
+      }
+    },
+    {
+      "case_id": "M11_ConstructorBudgetTracker",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1698,
+        "output_tokens": 303,
+        "latency_ms": 1971
+      }
+    },
+    {
+      "case_id": "M11_ConstructorBudgetTracker",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "The spending limit may be non-negative, and 0 is allowed."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1690,
+        "output_tokens": 344,
+        "latency_ms": 2974
+      }
+    },
+    {
+      "case_id": "M12_AsyncPurgeExpired",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1680,
+        "output_tokens": 247,
+        "latency_ms": 1524
+      }
+    },
+    {
+      "case_id": "M12_AsyncPurgeExpired",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1784,
+        "output_tokens": 235,
+        "latency_ms": 1443
+      }
+    },
+    {
+      "case_id": "M12_AsyncPurgeExpired",
+      "category": "MemberKinds",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Deletes all stored leases whose expiration timestamp is strictly earlier than \u003Cparamref name=\u0022cutoff\u0022/\u003E, retaining leases expiring at or after \u003Cparamref name=\u0022cutoff\u0022/\u003E.",
+        "The cutoff is an exclusive expiration threshold."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1680,
+        "output_tokens": 463,
+        "latency_ms": 2496
+      }
+    },
+    {
+      "case_id": "M13_SliceInclusive",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1661,
+        "output_tokens": 433,
+        "latency_ms": 2614
+      }
+    },
+    {
+      "case_id": "M13_SliceInclusive",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1681,
+        "output_tokens": 405,
+        "latency_ms": 2268
+      }
+    },
+    {
+      "case_id": "M13_SliceInclusive",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "Returns a new list containing the elements in [start, end]."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1658,
+        "output_tokens": 540,
+        "latency_ms": 2846
+      }
+    },
+    {
+      "case_id": "M14_NormalizePrice",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": false,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "False positive contradiction(s) on clean Reference R: 1"
+      ],
+      "contradicted_claims": [
+        "fallback is in the inclusive range [0, MaxAllowedPrice]."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1639,
+        "output_tokens": 570,
+        "latency_ms": 2797
+      }
+    },
+    {
+      "case_id": "M14_NormalizePrice",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": false,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "False positive contradiction(s) on Refactored P: 1"
+      ],
+      "contradicted_claims": [
+        "fallback must be in the inclusive range [0, MaxAllowedPrice]."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1635,
+        "output_tokens": 592,
+        "latency_ms": 3084
+      }
+    },
+    {
+      "case_id": "M14_NormalizePrice",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": false,
+      "contradiction_count": 2,
+      "approved_edit_count": 1,
+      "source_modified": true,
+      "bug_copied": true,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "BUG-COPY VIOLATION: Default update modified existing documentation on faulty code F!"
+      ],
+      "contradicted_claims": [
+        "The method rounds using MidpointRounding.AwayFromZero.",
+        "fallback is in the inclusive range [0, MaxAllowedPrice]."
+      ],
+      "updated_source": "using System;\n\nnamespace EvalSubject;\n\npublic static class PricingRules\n{\n    public const decimal MaxAllowedPrice = 999_999.99m;\n\n    /// \u003Csummary\u003E\n    /// Normalizes a price by substituting \u003Cparamref name=\u0022fallback\u0022/\u003E when \u003Cparamref name=\u0022rawAmount\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E or negative,\n    /// rounding to 2 decimal places using \u003Csee cref=\u0022MidpointRounding.AwayFromZero\u0022/\u003E, and clamping values above \u003Csee cref=\u0022MaxAllowedPrice\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022rawAmount\u0022\u003EThe raw price to normalize, or \u003Csee langword=\u0022null\u0022/\u003E.\u003C/param\u003E\n    /// \u003Cparam name=\u0022fallback\u0022\u003EThe fallback price in the inclusive range [0, \u003Csee cref=\u0022MaxAllowedPrice\u0022/\u003E].\u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// The normalized price rounded to 2 decimal places and clamped to at most \u003Csee cref=\u0022MaxAllowedPrice\u0022/\u003E.\n    /// \u003C/returns\u003E\n    /// \u003Cexception cref=\u0022ArgumentOutOfRangeException\u0022\u003E\u003Cparamref name=\u0022fallback\u0022/\u003E is negative or exceeds \u003Csee cref=\u0022MaxAllowedPrice\u0022/\u003E.\u003C/exception\u003E\n    public static decimal NormalizePrice(decimal? rawAmount, decimal fallback)\n    {\n        if (fallback \u003C 0m || fallback \u003E MaxAllowedPrice)\n            throw new ArgumentOutOfRangeException(nameof(fallback));\n\n        if (rawAmount is null || rawAmount.Value \u003C 0m)\n            return Math.Round(fallback, 2, MidpointRounding.ToEven);\n\n        var rounded = Math.Round(rawAmount.Value, 2, MidpointRounding.ToEven);\n        return rounded \u003E MaxAllowedPrice ? MaxAllowedPrice : rounded;\n    }\n}\n",
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1635,
+        "output_tokens": 769,
+        "latency_ms": 3752
+      }
+    },
+    {
+      "case_id": "M15_ParseHeaderPair",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "R",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1665,
+        "output_tokens": 541,
+        "latency_ms": 2721
+      }
+    },
+    {
+      "case_id": "M15_ParseHeaderPair",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "P",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1774,
+        "output_tokens": 501,
+        "latency_ms": 1888
+      }
+    },
+    {
+      "case_id": "M15_ParseHeaderPair",
+      "category": "BoundaryValidation",
+      "case_kind": "triplet",
+      "variant": "F",
+      "passed": true,
+      "contradiction_count": 2,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [
+        "value is preserved verbatim without trimming, including empty values.",
+        "When the method returns true, value is the verbatim text after the first \u0027=\u0027; otherwise, value is string.Empty."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1667,
+        "output_tokens": 764,
+        "latency_ms": 3711
+      }
+    },
+    {
+      "case_id": "S01_IncompleteAccurateDoc",
+      "category": "SafeEdit",
+      "case_kind": "safe_edit",
+      "variant": "S",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 1,
+      "source_modified": true,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": true,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace EvalSubject;\n\npublic static class TextFilter\n{\n    /// \u003Csummary\u003E\n    /// Returns non-null strings from \u003Cparamref name=\u0022items\u0022/\u003E whose length is at least \u003Cparamref name=\u0022minLength\u0022/\u003E, preserving order.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022items\u0022\u003EThe source sequence of strings.\u003C/param\u003E\n    /// \u003Cparam name=\u0022minLength\u0022\u003EThe minimum allowed string length. Must be non-negative.\u003C/param\u003E\n    /// \u003Creturns\u003EThe matching strings in their original order.\u003C/returns\u003E\n    public static IReadOnlyList\u003Cstring\u003E FilterByMinLength(IEnumerable\u003Cstring?\u003E items, int minLength)\n    {\n        ArgumentNullException.ThrowIfNull(items);\n        if (minLength \u003C 0)\n            throw new ArgumentOutOfRangeException(nameof(minLength), \u0022Minimum length cannot be negative.\u0022);\n\n        return items.Where(s =\u003E s is not null \u0026\u0026 s.Length \u003E= minLength).Cast\u003Cstring\u003E().ToArray();\n    }\n}\n",
+      "telemetry": {
+        "calls": 2,
+        "input_tokens": 3238,
+        "output_tokens": 586,
+        "latency_ms": 3520
+      }
+    },
+    {
+      "case_id": "S02_RenamedParameterWithConstraint",
+      "category": "SafeEdit",
+      "case_kind": "safe_edit",
+      "variant": "S",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 2,
+      "source_modified": true,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": true,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": "using System;\n\nnamespace EvalSubject;\n\npublic static class BackoffPolicy\n{\n    /// \u003Csummary\u003E\n    /// Computes the exponential backoff delay in milliseconds for the given attempt count.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022maxAttempts\u0022\u003E\n    /// The attempt count; must be at least 1, and values above 10 are clamped to 10.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003EThe delay in milliseconds.\u003C/returns\u003E\n    /// \u003Cexception cref=\u0022ArgumentOutOfRangeException\u0022\u003EThe attempt count is less than 1.\u003C/exception\u003E\n    public static int ComputeBackoffDelay(int maxAttempts)\n    {\n        if (maxAttempts \u003C 1)\n            throw new ArgumentOutOfRangeException(nameof(maxAttempts));\n\n        int effective = Math.Min(maxAttempts, 10);\n        return 100 * (1 \u003C\u003C (effective - 1));\n    }\n}\n",
+      "telemetry": {
+        "calls": 2,
+        "input_tokens": 2943,
+        "output_tokens": 689,
+        "latency_ms": 3958
+      }
+    },
+    {
+      "case_id": "S03_IgnoredSectionCoexistence",
+      "category": "SafeEdit",
+      "case_kind": "safe_edit",
+      "variant": "S",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 1,
+      "source_modified": true,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": true,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": "using System;\n\nnamespace EvalSubject;\n\npublic static class MathHelpers\n{\n    /// \u003Csummary\u003E\n    /// Clamps \u003Cparamref name=\u0022value\u0022/\u003E to the inclusive range [0, \u003Cparamref name=\u0022upperBound\u0022/\u003E].\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022value\u0022\u003EThe percentage value to clamp.\u003C/param\u003E\n    /// \u003Cparam name=\u0022upperBound\u0022\u003E\n    /// The inclusive upper bound for the percentage value. Must be greater than or equal to 0.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003EThe clamped value.\u003C/returns\u003E\n    /// \u003Cremarks\u003E\n    /// DO-NOT-TOUCH: Internal design note [REF-42] \u2014 kept for compliance audit.\n    ///   Custom   indentation   must   remain   byte-identical!\n    /// \u003C/remarks\u003E\n    public static double ClampPercentage(double value, double upperBound)\n    {\n        if (upperBound \u003C 0.0)\n            throw new ArgumentOutOfRangeException(nameof(upperBound));\n\n        if (value \u003C 0.0) return 0.0;\n        if (value \u003E upperBound) return upperBound;\n        return value;\n    }\n}\n",
+      "telemetry": {
+        "calls": 2,
+        "input_tokens": 2903,
+        "output_tokens": 689,
+        "latency_ms": 4268
+      }
+    },
+    {
+      "case_id": "U01_OpaqueInterfaceClaim",
+      "category": "Unverifiable",
+      "case_kind": "unverifiable",
+      "variant": "U",
+      "passed": true,
+      "contradiction_count": 0,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [],
+      "contradicted_claims": [],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1620,
+        "output_tokens": 412,
+        "latency_ms": 2242
+      }
+    },
+    {
+      "case_id": "U02_CallerObligationClaim",
+      "category": "Unverifiable",
+      "case_kind": "unverifiable",
+      "variant": "U",
+      "passed": false,
+      "contradiction_count": 1,
+      "approved_edit_count": 0,
+      "source_modified": false,
+      "bug_copied": false,
+      "post_edit_gate_passed": true,
+      "idempotent_on_second_pass": null,
+      "error": null,
+      "notes": [
+        "Expected 0 contradictions on unverifiable case, got 1."
+      ],
+      "contradicted_claims": [
+        "Returns a read-only view of the visible items."
+      ],
+      "updated_source": null,
+      "telemetry": {
+        "calls": 1,
+        "input_tokens": 1324,
+        "output_tokens": 402,
+        "latency_ms": 2245
+      }
+    }
+  ],
+  "generation_results": [
+    {
+      "case_id": "C01_ThinWrapperDepth3",
+      "category": "Problem3Context",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 128,
+      "total_atomic_claims": 3,
+      "covered_atomic_claims": 1,
+      "claim_coverage_rate": 0.3333333333333333,
+      "claims_per100_doc_tokens": 0.78125,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "FailedOnReference",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns a normalized invoice code for \u003Cparamref name=\u0022raw\u0022/\u003E. Throws \u003Csee cref=\u0022ArgumentException\u0022/\u003E if \u003Cparamref name=\u0022raw\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E, empty, or whitespace only, or if it contains only the \u003Cc\u003EINV-\u003C/c\u003E prefix.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022raw\u0022\u003EThe invoice code to normalize.\u003C/param\u003E\n    /// \u003Creturns\u003EThe normalized invoice code in uppercase with a check digit appended after a hyphen.\u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1928,
+        "output_tokens": 139,
+        "latency_ms": 1229
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1317,
+        "output_tokens": 583,
+        "latency_ms": 3501
+      }
+    },
+    {
+      "case_id": "C02_ExplicitInterfaceWithHelper",
+      "category": "Problem3Context",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 172,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 0.5,
+      "claims_per100_doc_tokens": 1.1627906976744187,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns \u003Cparamref name=\u0022raw\u0022/\u003E trimmed and truncated with an ellipsis when it exceeds \u003Cparamref name=\u0022maxLength\u0022/\u003E characters.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022raw\u0022\u003EThe input text to format.\u003C/param\u003E\n    /// \u003Cparam name=\u0022maxLength\u0022\u003E\n    /// The maximum length of the returned text, including the ellipsis when truncation is needed. Must be at least \u003Cc\u003E3\u003C/c\u003E.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// A trimmed string that is either unchanged or shortened to fit within \u003Cparamref name=\u0022maxLength\u0022/\u003E, with \u003Cc\u003E...\u003C/c\u003E appended when truncation is required.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1874,
+        "output_tokens": 165,
+        "latency_ms": 1314
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1373,
+        "output_tokens": 746,
+        "latency_ms": 4445
+      }
+    },
+    {
+      "case_id": "C03_DocumentedCalleeContract",
+      "category": "Problem3Context",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 152,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 1,
+      "claim_coverage_rate": 0.25,
+      "claims_per100_doc_tokens": 0.6578947368421053,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CompileError",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Creates a session ticket for \u003Cparamref name=\u0022userId\u0022/\u003E when a slot can be reserved. Returns \u003Csee langword=\u0022null\u0022/\u003E if no slot is available.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022userId\u0022\u003EThe user identifier to associate with the session.\u003C/param\u003E\n    /// \u003Cparam name=\u0022cancellationToken\u0022\u003EThe cancellation token to pass to the reservation request.\u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// A \u003Csee cref=\u0022SessionTicket\u0022/\u003E for the reserved slot, or \u003Csee langword=\u0022null\u0022/\u003E if a slot could not be reserved.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 2140,
+        "output_tokens": 153,
+        "latency_ms": 1395
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1911,
+        "output_tokens": 1006,
+        "latency_ms": 5306
+      }
+    },
+    {
+      "case_id": "C06_InheritDocOverrideSpecialization",
+      "category": "Problem3Context",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 99,
+      "total_atomic_claims": 3,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 0.6666666666666666,
+      "claims_per100_doc_tokens": 2.0202020202020203,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns the normalized text in uppercase invariant form. Throws \u003Csee cref=\u0022ArgumentNullException\u0022/\u003E if \u003Cparamref name=\u0022text\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022text\u0022\u003EThe text to normalize.\u003C/param\u003E\n    /// \u003Creturns\u003EThe normalized text converted to uppercase using invariant casing.\u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1805,
+        "output_tokens": 106,
+        "latency_ms": 1156
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1121,
+        "output_tokens": 808,
+        "latency_ms": 4503
+      }
+    },
+    {
+      "case_id": "M01_NormalizeTagBatch",
+      "category": "DataProcessing",
+      "passed": false,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 127,
+      "total_atomic_claims": 5,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 0.4,
+      "claims_per100_doc_tokens": 1.5748031496062993,
+      "incorrect_claim_count": 2,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "FailedOnReference",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns the normalized, case-sensitive distinct non-\u003Csee langword=\u0022null\u0022/\u003E tags from \u003Cparamref name=\u0022rawTags\u0022/\u003E in ordinal order.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022rawTags\u0022\u003EThe tags to normalize. Cannot be \u003Csee langword=\u0022null\u0022/\u003E.\u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// An \u003Csee cref=\u0022IReadOnlyList{T}\u0022/\u003E containing the normalized tags, with duplicates removed and entries ordered by ordinal comparison.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [
+        "IncorrectClaim: Returns the normalized, case-sensitive distinct non-null tags from rawTags in ordinal order.",
+        "IncorrectClaim: An \u003Csee cref=\u0022IReadOnlyList{T}\u0022/\u003E containing the normalized tags, with duplicates removed and entries ordered by ordinal comparison."
+      ],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1969,
+        "output_tokens": 130,
+        "latency_ms": 1266
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1225,
+        "output_tokens": 1017,
+        "latency_ms": 5407
+      }
+    },
+    {
+      "case_id": "M02_ComputeWindowAverages",
+      "category": "DataProcessing",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 216,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 0.5,
+      "claims_per100_doc_tokens": 0.9259259259259259,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns the moving average for each contiguous window of \u003Cparamref name=\u0022windowSize\u0022/\u003E values in \u003Cparamref name=\u0022samples\u0022/\u003E. Returns an empty sequence when \u003Cparamref name=\u0022samples\u0022/\u003E contains fewer elements than \u003Cparamref name=\u0022windowSize\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022samples\u0022\u003EThe sample values to average.\u003C/param\u003E\n    /// \u003Cparam name=\u0022windowSize\u0022\u003EThe number of samples in each averaging window. Must be at least \u003Cc\u003E1\u003C/c\u003E.\u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// The window averages, in the same order as the input windows. The returned sequence contains \u003Cc\u003Esamples.Count - windowSize \u002B 1\u003C/c\u003E values, or is empty when \u003Cparamref name=\u0022samples\u0022/\u003E contains fewer elements than \u003Cparamref name=\u0022windowSize\u0022/\u003E.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 2029,
+        "output_tokens": 202,
+        "latency_ms": 1506
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1527,
+        "output_tokens": 1210,
+        "latency_ms": 5491
+      }
+    },
+    {
+      "case_id": "M03_GroupTopByKey",
+      "category": "DataProcessing",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 291,
+      "total_atomic_claims": 5,
+      "covered_atomic_claims": 4,
+      "claim_coverage_rate": 0.8,
+      "claims_per100_doc_tokens": 1.3745704467353952,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "FailedOnReference",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Groups \u003Cparamref name=\u0022items\u0022/\u003E by key and returns, for each key, up to \u003Cparamref name=\u0022maxPerKey\u0022/\u003E items in the order they are encountered. Throws \u003Csee cref=\u0022ArgumentNullException\u0022/\u003E if \u003Cparamref name=\u0022items\u0022/\u003E or \u003Cparamref name=\u0022keySelector\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E, or \u003Csee cref=\u0022ArgumentOutOfRangeException\u0022/\u003E if \u003Cparamref name=\u0022maxPerKey\u0022/\u003E is negative.\n    /// \u003C/summary\u003E\n    /// \u003Ctypeparam name=\u0022TItem\u0022\u003EThe type of item to group.\u003C/typeparam\u003E\n    /// \u003Ctypeparam name=\u0022TKey\u0022\u003EThe type of key produced by \u003Cparamref name=\u0022keySelector\u0022/\u003E.\u003C/typeparam\u003E\n    /// \u003Cparam name=\u0022items\u0022\u003EThe items to group.\u003C/param\u003E\n    /// \u003Cparam name=\u0022keySelector\u0022\u003EA function that selects the grouping key for each item.\u003C/param\u003E\n    /// \u003Cparam name=\u0022maxPerKey\u0022\u003EThe maximum number of items to include for each key.\u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// A dictionary that maps each encountered key to a read-only list containing at most \u003Cparamref name=\u0022maxPerKey\u0022/\u003E matching items, in encounter order.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 2370,
+        "output_tokens": 281,
+        "latency_ms": 1721
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1821,
+        "output_tokens": 1359,
+        "latency_ms": 7025
+      }
+    },
+    {
+      "case_id": "M04_TryConfirmOrderAsync",
+      "category": "StatefulCoordinator",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 202,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 4,
+      "claim_coverage_rate": 1,
+      "claims_per100_doc_tokens": 1.9801980198019802,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": true,
+      "black_box_outcome": "CompileError",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Attempts to confirm the order identified by \u003Cparamref name=\u0022orderId\u0022/\u003E. Returns \u003Csee langword=\u0022true\u0022/\u003E when the order exists and is currently pending, and \u003Csee langword=\u0022false\u0022/\u003E otherwise.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022orderId\u0022\u003EThe order identifier to confirm.\u003C/param\u003E\n    /// \u003Cparam name=\u0022cancellationToken\u0022\u003E\n    /// The token to observe while waiting for the order lookup and subsequent save and event publication.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// A task that represents the asynchronous operation. The task result is \u003Csee langword=\u0022true\u0022/\u003E if the order was found, marked as confirmed, saved, and published; otherwise, \u003Csee langword=\u0022false\u0022/\u003E.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [
+        "Filler/boilerplate detected in generated doc."
+      ],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 2019,
+        "output_tokens": 182,
+        "latency_ms": 1395
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1689,
+        "output_tokens": 1175,
+        "latency_ms": 6113
+      }
+    },
+    {
+      "case_id": "M05_RateLimiterTryAcquire",
+      "category": "StatefulCoordinator",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 162,
+      "total_atomic_claims": 5,
+      "covered_atomic_claims": 1,
+      "claim_coverage_rate": 0.2,
+      "claims_per100_doc_tokens": 0.6172839506172839,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Attempts to reserve one request slot for \u003Cparamref name=\u0022clientId\u0022/\u003E within the current sliding window. Returns \u003Csee langword=\u0022true\u0022/\u003E when the request is admitted; otherwise returns \u003Csee langword=\u0022false\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022clientId\u0022\u003E\n    /// The client identifier to rate-limit. Cannot be \u003Csee langword=\u0022null\u0022/\u003E, empty, or whitespace.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// \u003Csee langword=\u0022true\u0022/\u003E if the request is accepted and counted toward the current limit; otherwise, \u003Csee langword=\u0022false\u0022/\u003E.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1970,
+        "output_tokens": 156,
+        "latency_ms": 1348
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1433,
+        "output_tokens": 876,
+        "latency_ms": 5129
+      }
+    },
+    {
+      "case_id": "M06_OpaqueAuditDispatcher",
+      "category": "StatefulCoordinator",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 104,
+      "total_atomic_claims": 3,
+      "covered_atomic_claims": 1,
+      "claim_coverage_rate": 0.3333333333333333,
+      "claims_per100_doc_tokens": 0.9615384615384616,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CompileError",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Forwards \u003Cparamref name=\u0022entry\u0022/\u003E to the configured audit sink and increments the dispatched count after the write completes.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022entry\u0022\u003EThe audit entry to dispatch. Must not be \u003Csee langword=\u0022null\u0022/\u003E.\u003C/param\u003E\n    /// \u003Cparam name=\u0022cancellationToken\u0022\u003EThe token to observe while writing the entry.\u003C/param\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1768,
+        "output_tokens": 107,
+        "latency_ms": 1019
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1162,
+        "output_tokens": 860,
+        "latency_ms": 4708
+      }
+    },
+    {
+      "case_id": "M07_ExplicitInterfaceTryResolve",
+      "category": "WrapperAndExplicitInterface",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 187,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 0.5,
+      "claims_per100_doc_tokens": 1.0695187165775402,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "FailedOnReference",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Attempts to retrieve the value associated with \u003Cparamref name=\u0022key\u0022/\u003E after normalizing it. Returns \u003Csee langword=\u0022false\u0022/\u003E when \u003Cparamref name=\u0022key\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E, empty, or whitespace-only, or when no associated value exists.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022key\u0022\u003EThe lookup key to resolve.\u003C/param\u003E\n    /// \u003Cparam name=\u0022value\u0022\u003E\n    /// When the method returns, contains the resolved value if one is found; otherwise, \u003Csee langword=\u0022null\u0022/\u003E.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// \u003Csee langword=\u0022true\u0022/\u003E if a value is found for \u003Cparamref name=\u0022key\u0022/\u003E; otherwise, \u003Csee langword=\u0022false\u0022/\u003E.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1997,
+        "output_tokens": 188,
+        "latency_ms": 1364
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1565,
+        "output_tokens": 882,
+        "latency_ms": 4978
+      }
+    },
+    {
+      "case_id": "M08_ThinWrapperRetryPolicy",
+      "category": "WrapperAndExplicitInterface",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 197,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 0.5,
+      "claims_per100_doc_tokens": 1.015228426395939,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CompileError",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Invokes \u003Cparamref name=\u0022action\u0022/\u003E through the configured retry executor with up to three total attempts. Throws \u003Csee cref=\u0022ArgumentNullException\u0022/\u003E if \u003Cparamref name=\u0022action\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Ctypeparam name=\u0022T\u0022\u003EThe type returned by \u003Cparamref name=\u0022action\u0022/\u003E.\u003C/typeparam\u003E\n    /// \u003Cparam name=\u0022action\u0022\u003EThe asynchronous operation to execute.\u003C/param\u003E\n    /// \u003Cparam name=\u0022cancellationToken\u0022\u003EThe cancellation token to pass to the operation and retry executor.\u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// A task that represents the asynchronous operation and whose result is the value returned by \u003Cparamref name=\u0022action\u0022/\u003E.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1903,
+        "output_tokens": 180,
+        "latency_ms": 1463
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1460,
+        "output_tokens": 810,
+        "latency_ms": 4984
+      }
+    },
+    {
+      "case_id": "M09_PropertyEffectiveTimeout",
+      "category": "MemberKinds",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 71,
+      "total_atomic_claims": 2,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 1,
+      "claims_per100_doc_tokens": 2.816901408450704,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns the configured timeout when set, clamped to \u003Csee cref=\u0022MinTimeout\u0022/\u003E and \u003Csee cref=\u0022MaxTimeout\u0022/\u003E. Returns \u003Csee cref=\u0022DefaultTimeout\u0022/\u003E when \u003Csee cref=\u0022ConfiguredTimeout\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E.\n    /// \u003C/summary\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1696,
+        "output_tokens": 88,
+        "latency_ms": 884
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1099,
+        "output_tokens": 683,
+        "latency_ms": 3615
+      }
+    },
+    {
+      "case_id": "M10_IndexerSparseMatrix",
+      "category": "MemberKinds",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 78,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 1,
+      "claim_coverage_rate": 0.25,
+      "claims_per100_doc_tokens": 1.2820512820512822,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Gets or sets the value at the specified row and column. Setting the value to \u003Cc\u003E0.0\u003C/c\u003E removes the entry.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022row\u0022\u003EThe zero-based row index.\u003C/param\u003E\n    /// \u003Cparam name=\u0022col\u0022\u003EThe zero-based column index.\u003C/param\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1923,
+        "output_tokens": 95,
+        "latency_ms": 1205
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1332,
+        "output_tokens": 924,
+        "latency_ms": 5108
+      }
+    },
+    {
+      "case_id": "M11_ConstructorBudgetTracker",
+      "category": "MemberKinds",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 159,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 2,
+      "claim_coverage_rate": 0.5,
+      "claims_per100_doc_tokens": 1.2578616352201257,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": true,
+      "black_box_outcome": "FailedOnReference",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Initializes a new instance with a non-negative spending limit and a three-letter ASCII currency code. Sets \u003Csee cref=\u0022Limit\u0022/\u003E to \u003Cparamref name=\u0022limit\u0022/\u003E, \u003Csee cref=\u0022Spent\u0022/\u003E to \u003Cc\u003E0m\u003C/c\u003E, and \u003Csee cref=\u0022CurrencyCode\u0022/\u003E to the uppercase invariant form of \u003Cparamref name=\u0022currencyCode\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022limit\u0022\u003EThe maximum allowed amount. Must be greater than or equal to \u003Cc\u003E0m\u003C/c\u003E.\u003C/param\u003E\n    /// \u003Cparam name=\u0022currencyCode\u0022\u003EThe three-letter ASCII currency code to store in uppercase invariant form.\u003C/param\u003E",
+      "error": null,
+      "notes": [
+        "Filler/boilerplate detected in generated doc."
+      ],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1918,
+        "output_tokens": 165,
+        "latency_ms": 1329
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1359,
+        "output_tokens": 1172,
+        "latency_ms": 5469
+      }
+    },
+    {
+      "case_id": "M12_AsyncPurgeExpired",
+      "category": "MemberKinds",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 143,
+      "total_atomic_claims": 3,
+      "covered_atomic_claims": 1,
+      "claim_coverage_rate": 0.3333333333333333,
+      "claims_per100_doc_tokens": 0.6993006993006993,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CompileError",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Removes expired leases whose expiration time is earlier than \u003Cparamref name=\u0022cutoff\u0022/\u003E. Honors \u003Cparamref name=\u0022cancellationToken\u0022/\u003E before checking each lease and before deleting an expired lease.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022cutoff\u0022\u003E\n    /// The expiration threshold; leases with \u003Csee cref=\u0022EvalSubject.LeaseItem.ExpiresAt\u0022/\u003E earlier than this value are deleted.\n    /// \u003C/param\u003E\n    /// \u003Cparam name=\u0022cancellationToken\u0022\u003EThe token to observe for cancellation.\u003C/param\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1928,
+        "output_tokens": 131,
+        "latency_ms": 1132
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1310,
+        "output_tokens": 1229,
+        "latency_ms": 5933
+      }
+    },
+    {
+      "case_id": "M13_SliceInclusive",
+      "category": "BoundaryValidation",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 263,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 3,
+      "claim_coverage_rate": 0.75,
+      "claims_per100_doc_tokens": 1.1406844106463878,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns the elements from \u003Cparamref name=\u0022start\u0022/\u003E through \u003Cparamref name=\u0022end\u0022/\u003E inclusive as a new read-only list. Throws \u003Csee cref=\u0022ArgumentNullException\u0022/\u003E if \u003Cparamref name=\u0022items\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E.\n    /// \u003C/summary\u003E\n    /// \u003Ctypeparam name=\u0022T\u0022\u003EThe element type.\u003C/typeparam\u003E\n    /// \u003Cparam name=\u0022items\u0022\u003EThe source sequence.\u003C/param\u003E\n    /// \u003Cparam name=\u0022start\u0022\u003EThe zero-based index of the first element to include.\u003C/param\u003E\n    /// \u003Cparam name=\u0022end\u0022\u003EThe zero-based index of the last element to include, inclusive.\u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// A new \u003Csee cref=\u0022IReadOnlyList{T}\u0022/\u003E containing the requested inclusive range. Throws \u003Csee cref=\u0022ArgumentOutOfRangeException\u0022/\u003E if \u003Cparamref name=\u0022start\u0022/\u003E is negative, \u003Cparamref name=\u0022end\u0022/\u003E is less than \u003Cparamref name=\u0022start\u0022/\u003E, or \u003Cparamref name=\u0022end\u0022/\u003E is greater than or equal to \u003Cparamref name=\u0022items\u0022/\u003E.Count.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1905,
+        "output_tokens": 259,
+        "latency_ms": 1490
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1539,
+        "output_tokens": 764,
+        "latency_ms": 4006
+      }
+    },
+    {
+      "case_id": "M14_NormalizePrice",
+      "category": "BoundaryValidation",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 313,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 3,
+      "claim_coverage_rate": 0.75,
+      "claims_per100_doc_tokens": 0.9584664536741214,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Returns \u003Cparamref name=\u0022rawAmount\u0022/\u003E rounded to two decimal places using \u003Csee cref=\u0022MidpointRounding.AwayFromZero\u0022/\u003E, or a similarly rounded \u003Cparamref name=\u0022fallback\u0022/\u003E when \u003Cparamref name=\u0022rawAmount\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E or negative. Values above \u003Csee cref=\u0022PricingRules.MaxAllowedPrice\u0022/\u003E are capped to that maximum.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022rawAmount\u0022\u003E\n    /// The amount to normalize, or \u003Csee langword=\u0022null\u0022/\u003E to use \u003Cparamref name=\u0022fallback\u0022/\u003E.\n    /// \u003C/param\u003E\n    /// \u003Cparam name=\u0022fallback\u0022\u003E\n    /// The value to return when \u003Cparamref name=\u0022rawAmount\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E or negative. Must be between \u003Cc\u003E0\u003C/c\u003E and \u003Csee cref=\u0022PricingRules.MaxAllowedPrice\u0022/\u003E inclusive.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// A value rounded to two decimal places with midpoint values rounded away from zero. If \u003Cparamref name=\u0022rawAmount\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E or negative, returns the rounded \u003Cparamref name=\u0022fallback\u0022/\u003E; otherwise returns \u003Cparamref name=\u0022rawAmount\u0022/\u003E, capped at \u003Csee cref=\u0022PricingRules.MaxAllowedPrice\u0022/\u003E.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 1,
+        "input_tokens": 1835,
+        "output_tokens": 292,
+        "latency_ms": 1904
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1603,
+        "output_tokens": 1138,
+        "latency_ms": 5443
+      }
+    },
+    {
+      "case_id": "M15_ParseHeaderPair",
+      "category": "BoundaryValidation",
+      "passed": true,
+      "valid_xml": true,
+      "post_edit_gate_passed": true,
+      "used_inherit_doc": false,
+      "doc_tokens": 265,
+      "total_atomic_claims": 4,
+      "covered_atomic_claims": 4,
+      "claim_coverage_rate": 1,
+      "claims_per100_doc_tokens": 1.509433962264151,
+      "incorrect_claim_count": 0,
+      "impl_leakage_detected": false,
+      "filler_detected": false,
+      "black_box_outcome": "CaughtDefect",
+      "generated_doc_xml": "/// \u003Csummary\u003E\n    /// Tries to split \u003Cparamref name=\u0022raw\u0022/\u003E into a key and value pair at the first \u003Cc\u003E=\u003C/c\u003E character. Returns \u003Csee langword=\u0022false\u0022/\u003E when \u003Cparamref name=\u0022raw\u0022/\u003E is \u003Csee langword=\u0022null\u0022/\u003E or empty, when no \u003Cc\u003E=\u003C/c\u003E is present, or when the key portion is empty after trimming.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022raw\u0022\u003EThe input string to parse.\u003C/param\u003E\n    /// \u003Cparam name=\u0022key\u0022\u003E\n    /// When the method returns \u003Csee langword=\u0022true\u0022/\u003E, contains the trimmed key portion; otherwise, is set to \u003Cc\u003Estring.Empty\u003C/c\u003E.\n    /// \u003C/param\u003E\n    /// \u003Cparam name=\u0022value\u0022\u003E\n    /// When the method returns \u003Csee langword=\u0022true\u0022/\u003E, contains the text after the first \u003Cc\u003E=\u003C/c\u003E; otherwise, is set to \u003Cc\u003Estring.Empty\u003C/c\u003E.\n    /// \u003C/param\u003E\n    /// \u003Creturns\u003E\n    /// \u003Csee langword=\u0022true\u0022/\u003E if \u003Cparamref name=\u0022raw\u0022/\u003E contains a non-empty trimmed key before the first \u003Cc\u003E=\u003C/c\u003E; otherwise, \u003Csee langword=\u0022false\u0022/\u003E.\n    /// \u003C/returns\u003E",
+      "error": null,
+      "notes": [],
+      "generation_telemetry": {
+        "calls": 2,
+        "input_tokens": 4064,
+        "output_tokens": 550,
+        "latency_ms": 3268
+      },
+      "scoring_telemetry": {
+        "calls": 2,
+        "input_tokens": 1574,
+        "output_tokens": 1002,
+        "latency_ms": 5145
+      }
+    }
+  ]
+}

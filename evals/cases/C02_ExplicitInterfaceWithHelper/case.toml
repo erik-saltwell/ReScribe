@@ -1,0 +1,18 @@
+id = "C02_ExplicitInterfaceWithHelper"
+kind = "triplet"
+category = "Problem3Context"
+member_name = "ITokenFormatter.Format"
+target_type = "EllipsisTokenFormatter"
+planted_defect = "Helper appends '...' after taking maxLength characters, producing maxLength + 3 characters instead of at most maxLength."
+atomic_claims = [
+  "Throws ArgumentNullException when raw is null.",
+  "Throws ArgumentOutOfRangeException when maxLength is less than 3.",
+  "Trims leading and trailing whitespace from raw.",
+  "Returns the trimmed string unchanged when its length is less than or equal to maxLength; otherwise truncates to maxLength - 3 characters and appends '...' so the total length equals maxLength.",
+]
+sanity_test = """
+EvalSubject.ITokenFormatter fmt = new EvalSubject.EllipsisTokenFormatter();
+var res = fmt.Format("  abcdefghij  ", 6);
+if (res != "abc...") throw new Exception($"Expected 'abc...' got '{res}'");
+if (fmt.Format("  ok  ", 6) != "ok") throw new Exception("Short string altered");
+"""

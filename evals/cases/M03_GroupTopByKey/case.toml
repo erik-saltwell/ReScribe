@@ -1,0 +1,18 @@
+id = "M03_GroupTopByKey"
+kind = "triplet"
+category = "DataProcessing"
+member_name = "GroupTopByKey"
+planted_defect = "Retains the last maxPerKey items per key instead of the first maxPerKey items."
+atomic_claims = [
+  "Throws ArgumentNullException if items or keySelector is null.",
+  "Throws ArgumentOutOfRangeException if maxPerKey is negative.",
+  "Groups items by the key produced by keySelector.",
+  "Retains at most the first maxPerKey items per key in their original encounter order.",
+  "When maxPerKey is 0, includes each distinct key mapped to an empty list.",
+]
+sanity_test = """
+var res = EvalSubject.BatchPartitioner.GroupTopByKey(new[] { "a1", "a2", "a3" }, s => s[0], 2);
+if (res['a'].Count != 2 || res['a'][0] != "a1" || res['a'][1] != "a2") throw new Exception("Wrong items");
+var zero = EvalSubject.BatchPartitioner.GroupTopByKey(new[] { "a1" }, s => s[0], 0);
+if (!zero.ContainsKey('a') || zero['a'].Count != 0) throw new Exception("Zero cap failed");
+"""

@@ -314,10 +314,10 @@ output_format = "concise"
 # cache_dir = ".rescribe/cache"
 
 [llm]
-provider = "openai"                 # openai | anthropic | gemini | azure-openai | openai-compatible
-model = "gpt-5.4-mini"
+provider = "anthropic"              # openai | anthropic | gemini | azure-openai | openai-compatible
+model = "claude-haiku-5-5"
 # endpoint = "http://localhost:11434/v1"
-# api_key_env = "OPENAI_API_KEY"    # defaults to provider's standard env var
+# api_key_env = "ANTHROPIC_API_KEY" # defaults to provider's standard env var
 # concurrency = 6
 # max_retries = 3
 # timeout_seconds = 60

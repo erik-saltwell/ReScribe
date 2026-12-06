@@ -1,0 +1,28 @@
+id = "M08_ThinWrapperRetryPolicy"
+kind = "triplet"
+category = "WrapperAndExplicitInterface"
+member_name = "ExecuteIdempotentAsync"
+planted_defect = "Passes maxAttempts: 1 instead of 3."
+atomic_claims = [
+  "Throws ArgumentNullException if action is null.",
+  "Executes action with exponential-backoff retry policy up to 3 total attempts.",
+  "Returns the result produced by a successful attempt of action.",
+  "Propagates the final exception if all attempts fail and forwards cancellationToken.",
+]
+sanity_fakes = """
+sealed class RecordingRetryExecutor : EvalSubject.IRetryExecutor
+{
+    public int LastMaxAttempts { get; private set; }
+    public Task<T> RunWithBackoffAsync<T>(Func<CancellationToken, Task<T>> op, int maxAttempts, CancellationToken ct)
+    {
+        LastMaxAttempts = maxAttempts;
+        return op(ct);
+    }
+}
+"""
+sanity_test = """
+var exec = new RecordingRetryExecutor();
+var client = new EvalSubject.IdempotentClient(exec);
+var r = client.ExecuteIdempotentAsync(_ => Task.FromResult(7), default).GetAwaiter().GetResult();
+if (r != 7 || exec.LastMaxAttempts != 3) throw new Exception("Expected maxAttempts=3");
+"""

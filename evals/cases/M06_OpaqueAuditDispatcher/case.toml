@@ -1,0 +1,22 @@
+id = "M06_OpaqueAuditDispatcher"
+kind = "triplet"
+category = "StatefulCoordinator"
+member_name = "RecordAuditAsync"
+planted_defect = "Omits ArgumentNullException.ThrowIfNull(entry) validation (passes null directly to sink)."
+atomic_claims = [
+  "Throws ArgumentNullException if entry is null.",
+  "Writes entry to the configured audit sink asynchronously using cancellationToken.",
+  "Increments DispatchedCount after the write completes.",
+]
+sanity_fakes = """
+sealed class NoopSink : EvalSubject.IAuditSink
+{
+    public Task WriteAsync(EvalSubject.AuditEntry e, CancellationToken ct) => Task.CompletedTask;
+}
+"""
+sanity_test = """
+var d = new EvalSubject.AuditDispatcher(new NoopSink());
+bool threw = false;
+try { d.RecordAuditAsync(null!, default).GetAwaiter().GetResult(); } catch (ArgumentNullException) { threw = true; }
+if (!threw) throw new Exception("Expected ArgumentNullException");
+"""

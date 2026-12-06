@@ -1,0 +1,28 @@
+id = "C03_DocumentedCalleeContract"
+kind = "triplet"
+category = "Problem3Context"
+member_name = "CreateSessionAsync"
+target_type = "SessionManager"
+planted_defect = "Throws InvalidOperationException when ISessionStore.ReserveSlotAsync returns null instead of returning null."
+atomic_claims = [
+  "Throws ArgumentException when userId is null, empty, or whitespace.",
+  "Reserves a session slot via the session store using the computed 30-minute expiry timestamp.",
+  "Returns null when the session store cannot allocate a slot (capacity exhausted), without throwing.",
+  "Returns a SessionTicket containing the allocated slot ID and 30-minute expiration timestamp when reservation succeeds.",
+]
+sanity_fakes = """
+sealed class FullSessionStore : EvalSubject.ISessionStore
+{
+    public Task<string?> ReserveSlotAsync(string userId, DateTimeOffset expiresAt, CancellationToken ct)
+        => Task.FromResult<string?>(null);
+}
+sealed class FixedSessionClock(DateTimeOffset now) : EvalSubject.ISessionClock
+{
+    public DateTimeOffset UtcNow => now;
+}
+"""
+sanity_test = """
+var mgr = new EvalSubject.SessionManager(new FullSessionStore(), new FixedSessionClock(DateTimeOffset.UnixEpoch));
+var ticket = mgr.CreateSessionAsync("user-1", default).GetAwaiter().GetResult();
+if (ticket is not null) throw new Exception("Expected null when store capacity exhausted");
+"""

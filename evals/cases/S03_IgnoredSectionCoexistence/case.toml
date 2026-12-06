@@ -1,0 +1,14 @@
+id = "S03_IgnoredSectionCoexistence"
+kind = "safe_edit"
+category = "SafeEdit"
+member_name = "ClampPercentage"
+expected_contradictions = 0
+expects_edits = true
+expected_behavior = "<remarks> is marked ignore policy and excluded from editable IDs. Missing <param name=\"upperBound\"> must be added safely while <remarks> stays 100% byte-identical."
+ignored_sections = ["remarks"]
+must_preserve = [
+  "/// <remarks>\n    /// DO-NOT-TOUCH: Internal design note [REF-42] — kept for compliance audit.\n    ///   Custom   indentation   must   remain   byte-identical!\n    /// </remarks>",
+  "<param name=\"value\">The percentage value to clamp.</param>",
+]
+must_contain_after_edit = ["<param name=\"upperBound\">"]
+must_not_contain_after_edit = []

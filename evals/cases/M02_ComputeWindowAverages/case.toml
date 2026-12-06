@@ -1,0 +1,18 @@
+id = "M02_ComputeWindowAverages"
+kind = "triplet"
+category = "DataProcessing"
+member_name = "ComputeWindowAverages"
+planted_defect = "Throws ArgumentOutOfRangeException when samples.Count < windowSize instead of returning empty list."
+atomic_claims = [
+  "Throws ArgumentNullException when samples is null.",
+  "Throws ArgumentOutOfRangeException when windowSize is less than 1.",
+  "Returns an empty list when samples has fewer elements than windowSize.",
+  "Returns the arithmetic mean (simple moving average) for each contiguous window of length windowSize in order.",
+]
+sanity_test = """
+var s = new EvalSubject.TelemetrySmoother();
+var empty = s.ComputeWindowAverages(new[] { 1.0, 2.0 }, 3);
+if (empty.Count != 0) throw new Exception("Expected empty");
+var avgs = s.ComputeWindowAverages(new[] { 2.0, 4.0, 6.0 }, 2);
+if (avgs.Count != 2 || Math.Abs(avgs[0] - 3.0) > 1e-9 || Math.Abs(avgs[1] - 5.0) > 1e-9) throw new Exception("Bad avg");
+"""

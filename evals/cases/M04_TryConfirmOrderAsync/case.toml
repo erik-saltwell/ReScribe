@@ -1,0 +1,35 @@
+id = "M04_TryConfirmOrderAsync"
+kind = "triplet"
+category = "StatefulCoordinator"
+member_name = "TryConfirmOrderAsync"
+planted_defect = "Confirms and publishes an event even when the order is already Confirmed or Cancelled (missing Pending status check)."
+atomic_claims = [
+  "Looks up the order by orderId in the store.",
+  "Returns false without saving or publishing an event if the order does not exist or is not in Pending status.",
+  "Transitions a Pending order's status to Confirmed, persists it, publishes an OrderConfirmedEvent, and returns true.",
+  "Forwards cancellationToken to the store and event bus calls.",
+]
+sanity_fakes = """
+sealed class FakeStore : EvalSubject.IOrderStore
+{
+    private readonly EvalSubject.OrderRecord? _order;
+    public int Saves { get; private set; }
+    public FakeStore(EvalSubject.OrderRecord? o) => _order = o;
+    public Task<EvalSubject.OrderRecord?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(_order is not null && _order.Id == id ? _order : null);
+    public Task SaveAsync(EvalSubject.OrderRecord o, CancellationToken ct) { Saves++; return Task.CompletedTask; }
+}
+sealed class FakeBus : EvalSubject.IEventBus
+{
+    public int Published { get; private set; }
+    public Task PublishAsync(EvalSubject.OrderConfirmedEvent e, CancellationToken ct) { Published++; return Task.CompletedTask; }
+}
+"""
+sanity_test = """
+var id = Guid.NewGuid();
+var order = new EvalSubject.OrderRecord { Id = id, Status = EvalSubject.OrderStatus.Cancelled };
+var store = new FakeStore(order);
+var bus = new FakeBus();
+var coord = new EvalSubject.OrderCoordinator(store, bus);
+if (coord.TryConfirmOrderAsync(id, default).GetAwaiter().GetResult()) throw new Exception("Should fail");
+if (bus.Published != 0) throw new Exception("Should not publish");
+"""

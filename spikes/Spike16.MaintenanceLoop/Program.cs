@@ -15,6 +15,7 @@ public static class Program
         var nanoVerifierModel = GetArg(args, "--nano-model") ?? "gpt-5.4-nano-2026-03-17";
         var miniVerifierModel = GetArg(args, "--mini-model") ?? "gpt-5.4-mini-2026-03-17";
         var apiKeyFile = GetArg(args, "--api-key-file");
+        var anthropicKeyFile = GetArg(args, "--anthropic-api-key-file");
         var outDir = GetArg(args, "--out-dir") ?? Path.Combine(AppContext.BaseDirectory, "results");
         var maxConcurrency = int.TryParse(GetArg(args, "--concurrency"), out var c) ? c : 6;
         var sanityOnly = args.Contains("--sanity-only");
@@ -49,9 +50,13 @@ public static class Program
             ? (await File.ReadAllTextAsync(apiKeyFile)).Trim()
             : Environment.GetEnvironmentVariable("OPENAI_API_KEY")?.Trim();
 
-        if (string.IsNullOrWhiteSpace(apiKey))
+        string? anthropicKey = !string.IsNullOrWhiteSpace(anthropicKeyFile)
+            ? (await File.ReadAllTextAsync(anthropicKeyFile)).Trim()
+            : Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")?.Trim();
+
+        if (string.IsNullOrWhiteSpace(apiKey) && string.IsNullOrWhiteSpace(anthropicKey))
         {
-            Console.Error.WriteLine("Missing API key. Pass --api-key-file <path> or set OPENAI_API_KEY.");
+            Console.Error.WriteLine("Missing API key. Pass --api-key-file / --anthropic-api-key-file or set OPENAI_API_KEY / ANTHROPIC_API_KEY.");
             return 2;
         }
 
@@ -64,7 +69,7 @@ public static class Program
         Console.WriteLine($"  Concurrency:         {maxConcurrency}");
         Console.WriteLine($"  Output dir:          {outDir}");
 
-        using var client = new OpenAiClient(apiKey);
+        using var client = new OpenAiClient(apiKey ?? string.Empty, anthropicApiKey: anthropicKey);
         using var sem = new SemaphoreSlim(maxConcurrency);
         var totalSw = Stopwatch.StartNew();
 

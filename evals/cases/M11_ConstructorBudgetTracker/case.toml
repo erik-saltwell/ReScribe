@@ -1,0 +1,15 @@
+id = "M11_ConstructorBudgetTracker"
+kind = "triplet"
+category = "MemberKinds"
+member_name = "BudgetTracker"
+planted_defect = "Rejects limit == 0 (throws ArgumentOutOfRangeException for limit <= 0)."
+atomic_claims = [
+  "Throws ArgumentOutOfRangeException if limit is negative (0 is allowed).",
+  "Throws ArgumentException if currencyCode is not exactly 3 ASCII letters.",
+  "Normalizes CurrencyCode to uppercase.",
+  "Initializes Limit to limit, Spent to 0, and Remaining equal to limit.",
+]
+sanity_test = """
+var b = new EvalSubject.BudgetTracker(0m, "usd");
+if (b.CurrencyCode != "USD" || b.Remaining != 0m) throw new Exception("Bad init");
+"""

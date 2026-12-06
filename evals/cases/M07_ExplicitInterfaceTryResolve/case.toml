@@ -1,0 +1,17 @@
+id = "M07_ExplicitInterfaceTryResolve"
+kind = "triplet"
+category = "WrapperAndExplicitInterface"
+member_name = "IKeyLookup<string>.TryResolve"
+planted_defect = "Does not follow alias mapping (only looks up primary values)."
+atomic_claims = [
+  "Returns false and sets value to null when key is null, empty, or whitespace.",
+  "Normalizes key by trimming and collapsing internal whitespace, matching case-insensitively.",
+  "Follows at most a single alias hop before looking up the final value.",
+  "Returns true and outputs the resolved value when found; otherwise returns false and sets value to null.",
+]
+sanity_test = """
+EvalSubject.IKeyLookup<string> lk = new EvalSubject.AliasedLookup(
+    new Dictionary<string, string> { ["primary key"] = "42" },
+    new Dictionary<string, string> { ["old key"] = "primary   key" });
+if (!lk.TryResolve("  OLD   KEY ", out var val) || val != "42") throw new Exception("Alias failed");
+"""
