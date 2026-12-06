@@ -1,0 +1,94 @@
+[
+  {
+    "id": "E1",
+    "name": ".slnx / .sln / .csproj First-Class Loading",
+    "passed": true,
+    "summary": "MSBuildWorkspace 5.12.0 cleanly loads .slnx, .sln, .csproj, and ReScribe.slnx with zero WorkspaceFailed errors and full cross-project SemanticModel resolution.",
+    "details": [
+      "E1.slnx: projects=2, E1.App refs=176, compileErrors=0, crossProjCall=M:E1.Core.Calculator.Add(System.Int32,System.Int32) =\u003E OK",
+      "E1.sln: projects=2, E1.App refs=176, compileErrors=0 =\u003E OK",
+      "E1.App.csproj direct: solutionProjectsLoaded=2, refs=176, compileErrors=0 =\u003E OK",
+      "ReScribe.slnx (real repo): projects=[ReScribe.Core, ReScribe.Core.Test], compileErrors=0 =\u003E OK"
+    ],
+    "workspaceDiagnostics": [],
+    "elapsedMs": 2821.5
+  },
+  {
+    "id": "E2",
+    "name": "Multi-Targeted Project \u0026 Highest-TFM Selection",
+    "passed": true,
+    "summary": "MSBuildWorkspace loads one Project per TFM sharing the same FilePath; deterministic highest-TFM selection picks net11.0 with NET11_0_OR_GREATER active. Global TargetFramework override is safe only for single-project opens, not mixed-TFM solutions.",
+    "details": [
+      "Default OpenProjectAsync(multi-target): Roslyn created 3 Project entries: [E2.MultiTarget(net8.0), E2.MultiTarget(net10.0), E2.MultiTarget(net11.0)]",
+      "  GetDocumentIdsWithFilePath returned 3 doc IDs, all sharing FilePath=/home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E2_MultiTarget/E2.MultiTarget/E2.MultiTarget.csproj (distinct FilePaths=1)",
+      "  Highest-TFM selector picked: \u0027E2.MultiTarget(net11.0)\u0027 | NET symbols=[NET, NET10_0_OR_GREATER, NET11_0, NET11_0_OR_GREATER, NET5_0_OR_GREATER, NET6_0_OR_GREATER] | Net11OnlyHelper visible=True",
+      "OpenProjectAsync with TargetFramework=net11.0: loaded 1 Project (\u0027E2.MultiTarget\u0027), NET11_0_OR_GREATER=True =\u003E OK",
+      "Mixed-TFM OpenSolutionAsync WITH global TargetFramework=net11.0: loaded 2 projects, E2.SingleNet8 refs=176, compileErrors=0, E2.SingleNet8 NET symbols=[NET, NET10_0_OR_GREATER, NET11_0, NET11_0_OR_GREATER, NET5_0_OR_GREATER] (SILENTLY CORRUPTED net8.0 -\u003E net11.0!)",
+      "Mixed-TFM OpenSolutionAsync WITHOUT global TargetFramework: loaded 4 Project entries across 2 .csproj files; highest-TFM per csproj =\u003E [E2.MultiTarget(net11.0), E2.SingleNet8], E2.SingleNet8 NET symbols=[NET, NET5_0_OR_GREATER, NET6_0_OR_GREATER, NET7_0_OR_GREATER, NET8_0], wsDiags=0"
+    ],
+    "workspaceDiagnostics": [],
+    "elapsedMs": 1763.3
+  },
+  {
+    "id": "E3",
+    "name": "Source-Generated Trees ([GeneratedRegex] \u002B [JsonSerializable])",
+    "passed": true,
+    "summary": "Incremental BCL source generators execute inside GetCompilationAsync(), callers resolve generated members with 0 errors, and generated/Designer files are cleanly excluded from edits.",
+    "details": [
+      "SourceGeneratedDocuments count=7 (RegexGen=True, JsonGen=True)",
+      "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.Json.SourceGeneration/System.Text.Json.SourceGeneration.JsonSourceGenerator/OrderJsonContext.g.cs",
+      "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.Json.SourceGeneration/System.Text.Json.SourceGeneration.JsonSourceGenerator/OrderJsonContext.String.g.cs",
+      "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.RegularExpressions.Generator/System.Text.RegularExpressions.Generator.RegexGenerator/RegexGenerator.g.cs",
+      "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.Json.SourceGeneration/System.Text.Json.SourceGeneration.JsonSourceGenerator/OrderJsonContext.Decimal.g.cs",
+      "Compilation.SyntaxTrees total=12, auto-generated detected=11",
+      "Regular project.Documents editable=[OrderParser.cs], excluded=[LegacyForm.Designer.cs, E3.SourceGen.GlobalUsings.g.cs, .NETCoreApp,Version=v11.0.AssemblyAttributes.cs, E3.SourceGen.AssemblyInfo.cs]",
+      "SemanticModel resolved calls: [System.Text.RegularExpressions.Regex.IsMatch(string) | E3.SourceGen.OrderParser.OrderCodeRegex() | System.Text.Json.JsonSerializer.Serialize\u003CE3.SourceGen.OrderDto\u003E(E3.SourceGen.OrderDto, System.Text.Json.Serialization.Metadata.JsonTypeInfo\u003CE3.SourceGen.OrderDto\u003E)] ; JsonContext.OrderDto=E3.SourceGen.OrderJsonContext.OrderDto",
+      "Compilation errors: 0"
+    ],
+    "workspaceDiagnostics": [],
+    "elapsedMs": 628.2
+  },
+  {
+    "id": "E4",
+    "name": "Linked File Across Two Projects with Differing #if Symbols",
+    "passed": true,
+    "summary": "Both Strategy A (GetDocumentIdsWithFilePath) and Strategy B\u0027s lightweight XML ownership pre-check reliably detect multi-project ownership of SharedUtil.cs (E4.ProjA vs E4.ProjB), enabling fast exit 2 unless --project is passed.",
+    "details": [
+      "Strategy A (OpenSolutionAsync): GetDocumentIdsWithFilePath found 2 doc IDs across 2 distinct projects: E4.ProjA(FEATURE_A=True,FEATURE_B=False), E4.ProjB(FEATURE_A=False,FEATURE_B=True)",
+      "Strategy B lightweight pre-check (2.23 ms, no MSBuild): ambiguous=True, owners=[E4.ProjA.csproj, E4.ProjB.csproj] =\u003E OK",
+      "Explicit --project E4.ProjA.csproj: FEATURE_A=True, FEATURE_B=False =\u003E OK"
+    ],
+    "workspaceDiagnostics": [],
+    "elapsedMs": 734.7
+  },
+  {
+    "id": "E5",
+    "name": "Missing dotnet restore Detection (No Implicit Restore)",
+    "passed": true,
+    "summary": "Deterministic obj/project.assets.json pre-check catches unrestored projects in \u003C1ms; MSBuildWorkspace never runs implicit restore and surfaces WorkspaceFailed / missing metadata references when opened unrestored.",
+    "details": [
+      "Fast pre-check (0.38 ms): IsRestored=False, Missing=[obj/project.assets.json]",
+      "MSBuildWorkspace without restore: threw=false, ws.Diagnostics=0, handlerDiags=0, MetadataReferences=176, CompileErrors=3, ImplicitRestoreTriggered=False",
+      "  Sample compile errors: CS0246: The type or namespace name \u0027Humanizer\u0027 could not be found (are you missing a using directive or an assembly reference?) | CS1061: \u0027string\u0027 does not contain a definition for \u0027ToQuantity\u0027 and no accessible extension method \u0027ToQuantity\u0027 accepting a first argument of type \u0027string\u0027 could be found (are you missing a using directive or an assembly reference?) | CS1061: \u0027ServiceCollection\u0027 does not contain a definition for \u0027BuildServiceProvider\u0027 and no accessible extension method \u0027BuildServiceProvider\u0027 accepting a first argument of type \u0027ServiceCollection\u0027 could be found (are you missing a using directive or an assembly reference?)"
+    ],
+    "workspaceDiagnostics": [],
+    "elapsedMs": 358
+  },
+  {
+    "id": "E6",
+    "name": "Partial Solution Failure Isolation",
+    "passed": false,
+    "summary": "Partial solution failure isolation failed.",
+    "details": [
+      "  Loaded in solution: HealthyApp=True, BrokenXml=True, MissingImport=True (Roslyn IgnoreMissingImports), BrokenCode=True",
+      "  ws.Diagnostics.Count=1, handlerDiags=1",
+      "  diag: [handler][E6.slnx][Failure] Msbuild failed when processing the file \u0027/home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E6_PartialFailure/BrokenXml/E6...",
+      "Strategy A (OpenSolutionAsync): loadedProjects=[E6.BrokenCode, E6.BrokenXml, E6.HealthyApp, E6.MissingImport], HealthyApp refs=176, HealthyApp compileErrors=0, ws.Diagnostics=1 =\u003E FAIL",
+      "Strategy B (OpenProjectAsync): HealthyApp refs=176, compileErrors=0, ws.Diagnostics=0 (broken siblings never touched!) =\u003E OK"
+    ],
+    "workspaceDiagnostics": [
+      "[handler][E6.slnx][Failure] Msbuild failed when processing the file \u0027/home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E6_PartialFailure/BrokenXml/E6.BrokenXml.csproj\u0027 with message: The project file could not be loaded. \u0027\u003C\u0027 is an unexpected token. The expected token is \u0027\u003E\u0027. Line 5, position 1."
+    ],
+    "elapsedMs": 797.8
+  }
+]

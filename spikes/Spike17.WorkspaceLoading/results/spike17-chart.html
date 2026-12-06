@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spike 17: MSBuildWorkspace Latency & Scaling</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground, #111827);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+  }
+  .panel {
+    background: var(--card, rgba(128,128,128,0.06));
+    border: 1px solid var(--border, rgba(128,128,128,0.22));
+    border-radius: var(--radius, 8px);
+    padding: 16px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .panel-sub {
+    font-size: 12px;
+    color: var(--muted-foreground, #6b7280);
+    margin-bottom: 12px;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11.5px;
+    color: var(--muted-foreground, #6b7280);
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi {
+    background: var(--card, rgba(128,128,128,0.06));
+    border: 1px solid var(--border, rgba(128,128,128,0.22));
+    border-radius: var(--radius, 8px);
+    padding: 12px 14px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--muted-foreground, #6b7280);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 700;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    margin-top: 2px;
+  }
+  .kpi-note {
+    font-size: 11px;
+    color: var(--muted-foreground, #6b7280);
+    margin-top: 2px;
+  }
+  .ok { color: var(--success, #16a34a); }
+  .accent { color: var(--chart-1, #2563eb); }
+  svg { display: block; width: 100%; overflow: visible; }
+  .mono { font-family: var(--font-mono, ui-monospace, monospace); }
+  @media (max-width: 520px) {
+    .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div class="stack">
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">Edge Cases (E1–E6)</div>
+      <div class="kpi-val ok">6 / 6 PASS</div>
+      <div class="kpi-note">.slnx native on .NET 11</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Packet Equivalence</div>
+      <div class="kpi-val ok">20 / 20</div>
+      <div class="kpi-note">100% SHA-256 identical</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Strategy B+ Floor</div>
+      <div class="kpi-val accent">1.87–2.49s</div>
+      <div class="kpi-note">−18% to −33% vs Full .slnx</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Open Slope</div>
+      <div class="kpi-val">~65 ms/proj</div>
+      <div class="kpi-note">+ ~550 ms BuildHost boot</div>
+    </div>
+  </div>
+
+  <!-- Chart 1: Latency Breakdown -->
+  <div class="panel">
+    <div class="panel-title">Where Every Millisecond Goes (20-Project .NET 11 Solution, Warm Median)</div>
+    <div class="panel-sub">Only Workspace Open scales with loaded project count; Compilation (~0.64–0.76s) and Packet Build (~0.30–0.41s) are identical across strategies.</div>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-1, #3b82f6)"></span>Workspace Open (BuildHost + MSBuild)</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-2, #10b981)"></span>Compile + SourceGen</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-3, #f59e0b)"></span>Problem 3 Packets</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-4, #8b5cf6)"></span>Discovery + Locator</span>
+    </div>
+    <svg id="breakdownChart" viewBox="0 0 690 278" height="278"></svg>
+  </div>
+
+  <!-- Chart 2: Scaling Projection -->
+  <div class="panel">
+    <div class="panel-title">Why Strategy B+ Matters as Solutions Grow (Measured 5–20 Projects, Projected to 100)</div>
+    <div class="panel-sub">Full-solution loading (Strategy A) crosses the 4.0s pre-commit UX cliff at ~35 projects; Owning-project closure (Strategy B+) stays flat.</div>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background:var(--destructive, #ef4444)"></span>Strategy A: Full .slnx (loads all N projects)</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--chart-1, #3b82f6)"></span>Strategy B+: Owning Closure (5–12 projects loaded)</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--warning, #d97706)"></span>4.0s Pre-Commit UX Risk Threshold</span>
+    </div>
+    <svg id="scalingChart" viewBox="0 0 690 215" height="215"></svg>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  const ns = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, text) {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // --- Chart 1: Stacked horizontal breakdown ---
+  const rows = [
+    { group: "1-file leaf", label: "Str A (Full .slnx, 20p)", open: 1852.5, comp: 631.5, pkt: 288.5, pre: 12.6, tot: 2798.5, highlight: false },
+    { group: "1-file leaf", label: "Str B (Owning .csproj, 5p)", open: 883.2, comp: 641.1, pkt: 300.1, pre: 18.5, tot: 1867.8, highlight: true, delta: "−33%" },
+    { spacer: true },
+    { group: "1-file mid", label: "Str A (Full .slnx, 20p)", open: 1986.5, comp: 739.2, pkt: 303.7, pre: 12.6, tot: 3079.0, highlight: false },
+    { group: "1-file mid", label: "Str B (Owning .csproj, 9p)", open: 1150.3, comp: 759.2, pkt: 298.1, pre: 19.1, tot: 2244.1, highlight: true, delta: "−27%" },
+    { spacer: true },
+    { group: "5-files / 2p", label: "Str A (Full .slnx, 20p)", open: 1848.8, comp: 759.4, pkt: 402.0, pre: 12.7, tot: 3033.9, highlight: false },
+    { group: "5-files / 2p", label: "Str B (2x OpenProject, 12p)", open: 1705.0, comp: 755.3, pkt: 405.7, pre: 18.1, tot: 2935.4, highlight: false, delta: "−3%" },
+    { group: "5-files / 2p", label: "Str B+ (Subset .slnx, 12p)", open: 1261.9, comp: 756.5, pkt: 410.5, pre: 18.0, tot: 2488.5, highlight: true, delta: "−18%" }
+  ];
+
+  const svg1 = document.getElementById("breakdownChart");
+  const leftX = 186, rightPad = 76, chartW = 690 - leftX - rightPad;
+  const maxMs = 3500;
+  const xOf = ms => leftX + (ms / maxMs) * chartW;
+
+  // Grid lines
+  for (let tick = 0; tick <= 3500; tick += 500) {
+    const x = xOf(tick);
+    const isTarget = tick === 2000;
+    svg1.appendChild(el("line", {
+      x1: x, y1: 6, x2: x, y2: 248,
+      stroke: isTarget ? "var(--success, #16a34a)" : "var(--border, rgba(128,128,128,0.22))",
+      "stroke-width": isTarget ? 1.3 : 1,
+      "stroke-dasharray": isTarget ? "4 3" : "none"
+    }));
+    svg1.appendChild(el("text", {
+      x: x, y: 265, "text-anchor": "middle",
+      fill: isTarget ? "var(--success, #16a34a)" : "var(--muted-foreground, #6b7280)",
+      "font-size": 10.5, "font-weight": isTarget ? 600 : 400,
+      class: "mono"
+    }, tick === 0 ? "0s" : (tick / 1000).toFixed(1) + "s"));
+  }
+  svg1.appendChild(el("text", {
+    x: xOf(2000) + 4, y: 15, fill: "var(--success, #16a34a)",
+    "font-size": 10, "font-weight": 600
+  }, "2.0s target"));
+
+  let y = 24;
+  const barH = 22;
+  for (const r of rows) {
+    if (r.spacer) { y += 10; continue; }
+
+    svg1.appendChild(el("text", {
+      x: leftX - 8, y: y + 14.5, "text-anchor": "end",
+      fill: r.highlight ? "var(--foreground, #111827)" : "var(--muted-foreground, #6b7280)",
+      "font-size": 11.5, "font-weight": r.highlight ? 600 : 400
+    }, r.label));
+
+    let curX = leftX;
+    const segs = [
+      { v: r.pre, color: "var(--chart-4, #8b5cf6)" },
+      { v: r.open, color: "var(--chart-1, #3b82f6)" },
+      { v: r.comp, color: "var(--chart-2, #10b981)" },
+      { v: r.pkt, color: "var(--chart-3, #f59e0b)" }
+    ];
+    for (const seg of segs) {
+      const w = (seg.v / maxMs) * chartW;
+      svg1.appendChild(el("rect", {
+        x: curX, y: y, width: Math.max(w, 1.5), height: barH,
+        fill: seg.color, opacity: r.highlight ? 0.95 : 0.68, rx: 2
+      }));
+      curX += w;
+    }
+
+    const totalLabel = `${(r.tot / 1000).toFixed(2)}s` + (r.delta ? ` (${r.delta})` : "");
+    svg1.appendChild(el("text", {
+      x: curX + 6, y: y + 14.5,
+      fill: r.highlight ? "var(--foreground, #111827)" : "var(--muted-foreground, #6b7280)",
+      "font-size": 11, "font-weight": r.highlight ? 700 : 500, class: "mono"
+    }, totalLabel));
+
+    y += barH + 7;
+  }
+
+  // --- Chart 2: Scaling curve 5 to 100 projects ---
+  const svg2 = document.getElementById("scalingChart");
+  const mL = 48, mR = 24, mT = 14, mB = 34;
+  const W = 690 - mL - mR, H = 215 - mT - mB;
+  const maxProj = 100, maxSec = 9.0;
+  const sx = p => mL + (p / maxProj) * W;
+  const sy = s => mT + H - (s / maxSec) * H;
+
+  // Y grid
+  for (let s = 0; s <= 8; s += 2) {
+    const yy = sy(s);
+    svg2.appendChild(el("line", {
+      x1: mL, y1: yy, x2: mL + W, y2: yy,
+      stroke: "var(--border, rgba(128,128,128,0.22))", "stroke-width": 1
+    }));
+    svg2.appendChild(el("text", {
+      x: mL - 8, y: yy + 4, "text-anchor": "end",
+      fill: "var(--muted-foreground, #6b7280)", "font-size": 10.5, class: "mono"
+    }, `${s}s`));
+  }
+  // X grid
+  for (const p of [0, 10, 20, 35, 50, 75, 100]) {
+    const xx = sx(p);
+    svg2.appendChild(el("line", {
+      x1: xx, y1: mT, x2: xx, y2: mT + H,
+      stroke: "var(--border, rgba(128,128,128,0.14))", "stroke-width": 1
+    }));
+    svg2.appendChild(el("text", {
+      x: xx, y: mT + H + 16, "text-anchor": "middle",
+      fill: "var(--muted-foreground, #6b7280)", "font-size": 10.5, class: "mono"
+    }, `${p}`));
+  }
+  svg2.appendChild(el("text", {
+    x: mL + W / 2, y: 211, "text-anchor": "middle",
+    fill: "var(--muted-foreground, #6b7280)", "font-size": 11
+  }, "Total Projects in Solution (.slnx)"));
+
+  // 4.0s UX cliff dashed line
+  svg2.appendChild(el("line", {
+    x1: mL, y1: sy(4.0), x2: mL + W, y2: sy(4.0),
+    stroke: "var(--warning, #d97706)", "stroke-width": 1.5, "stroke-dasharray": "5 4"
+  }));
+  svg2.appendChild(el("text", {
+    x: mL + W - 4, y: sy(4.0) - 5, "text-anchor": "end",
+    fill: "var(--warning, #d97706)", "font-size": 10.5, "font-weight": 600
+  }, "4.0s Pre-Commit UX Cliff (Str A crosses ~35 projects)"));
+
+  // Strategy B+ flat band (1.87s - 2.49s) across 10..100 projects
+  svg2.appendChild(el("rect", {
+    x: sx(5), y: sy(2.49), width: sx(100) - sx(5), height: sy(1.87) - sy(2.49),
+    fill: "var(--chart-1, #3b82f6)", opacity: 0.14, rx: 3
+  }));
+  // Strategy B+ mid-stack line (flat ~2.24s)
+  svg2.appendChild(el("line", {
+    x1: sx(9), y1: sy(2.24), x2: sx(100), y2: sy(2.24),
+    stroke: "var(--chart-1, #3b82f6)", "stroke-width": 2.4
+  }));
+  svg2.appendChild(el("text", {
+    x: sx(98), y: sy(2.24) - 8, "text-anchor": "end",
+    fill: "var(--chart-1, #3b82f6)", "font-size": 11, "font-weight": 600, class: "mono"
+  }, "Str B+: flat ~1.9–2.5s"));
+
+  // Strategy A line: total(N) ≈ 1.60 + 0.065 * N (measured at N=20: ~2.97s; projected to N=100: ~8.10s)
+  const ptsA = [[5, 1.87], [9, 2.24], [12, 2.49], [20, 2.97], [35, 3.95], [50, 4.92], [100, 8.17]];
+  // Solid up to measured 20, dashed 20..100
+  const dMeasured = ptsA.slice(0, 4).map((p, i) => (i === 0 ? "M" : "L") + sx(p[0]).toFixed(1) + "," + sy(p[1]).toFixed(1)).join(" ");
+  const dProj = ptsA.slice(3).map((p, i) => (i === 0 ? "M" : "L") + sx(p[0]).toFixed(1) + "," + sy(p[1]).toFixed(1)).join(" ");
+  svg2.appendChild(el("path", { d: dMeasured, fill: "none", stroke: "var(--destructive, #ef4444)", "stroke-width": 2.4 }));
+  svg2.appendChild(el("path", { d: dProj, fill: "none", stroke: "var(--destructive, #ef4444)", "stroke-width": 2.2, "stroke-dasharray": "5 4" }));
+
+  // Measured dots
+  for (const [p, s] of [[5, 1.87], [9, 2.24], [12, 2.49], [20, 2.97]]) {
+    svg2.appendChild(el("circle", {
+      cx: sx(p), cy: sy(s), r: 4,
+      fill: p === 20 ? "var(--destructive, #ef4444)" : "var(--chart-1, #3b82f6)",
+      stroke: "var(--background, #ffffff)", "stroke-width": 1.5
+    }));
+  }
+  svg2.appendChild(el("text", {
+    x: sx(98), y: sy(8.17) + 14, "text-anchor": "end",
+    fill: "var(--destructive, #ef4444)", "font-size": 11, "font-weight": 600, class: "mono"
+  }, "Str A: ~8.2s at 100 projs"));
+  svg2.appendChild(el("text", {
+    x: sx(20) + 6, y: sy(2.97) - 7,
+    fill: "var(--destructive, #ef4444)", "font-size": 10.5, "font-weight": 600, class: "mono"
+  }, "Measured: 2.97s (20p)"));
+})();
+</script>
+</body>
+</html>

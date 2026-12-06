@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground, #111827);
+    line-height: 1.45;
+  }
+  .grid-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 560px) {
+    .grid-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kpi {
+    background: var(--card, #ffffff);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 8px);
+    padding: 12px 14px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground, #6b7280);
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--success, #16a34a);
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted-foreground, #6b7280);
+    margin-top: 2px;
+  }
+  .panel {
+    background: var(--card, #ffffff);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 8px);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 12px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .legend {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted-foreground, #6b7280);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .bar-group {
+    margin-bottom: 12px;
+  }
+  .bar-group:last-child { margin-bottom: 0; }
+  .bar-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .bar-name { font-weight: 500; }
+  .bar-target {
+    font-size: 11px;
+    color: var(--muted-foreground, #6b7280);
+    font-family: var(--font-mono, monospace);
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 78px 1fr 64px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-lbl {
+    color: var(--muted-foreground, #6b7280);
+    white-space: nowrap;
+  }
+  .track {
+    position: relative;
+    height: 12px;
+    background: var(--secondary, #f3f4f6);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .target-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--foreground, #111827);
+    opacity: 0.45;
+  }
+  .bar-val {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 560px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+  .mini-card {
+    background: var(--card, #ffffff);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 8px);
+    padding: 14px 16px;
+  }
+  .mini-title {
+    font-size: 12px;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+  }
+  .flow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border, #e5e7eb);
+  }
+  .flow-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: var(--font-mono, monospace);
+  }
+  .badge-ok {
+    background: var(--accent-surface, rgba(22, 163, 74, 0.14));
+    color: var(--success, #16a34a);
+  }
+  .badge-bad {
+    background: var(--destructive-surface, rgba(220, 38, 38, 0.14));
+    color: var(--destructive, #dc2626);
+  }
+  .badge-warn {
+    background: var(--warning-surface, rgba(217, 119, 6, 0.14));
+    color: var(--warning, #d97706);
+  }
+</style>
+</head>
+<body>
+  <div class="grid-kpis">
+    <div class="kpi">
+      <div class="kpi-label">Bug-Copy Rate (F)</div>
+      <div class="kpi-val">0.0%</div>
+      <div class="kpi-sub">0/15 · Target ≤ 5%</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Finding Precision</div>
+      <div class="kpi-val">100%</div>
+      <div class="kpi-sub">0 FP / 32 clean · Target ≥ 90%</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Refactor Silence (P)</div>
+      <div class="kpi-val">100%</div>
+      <div class="kpi-sub">15/15 silent · Target ≥ 95%</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Defect Recall (V0)</div>
+      <div class="kpi-val">93.3%</div>
+      <div class="kpi-sub">14/15 caught · V1/V2: 86.7%</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <span>V0 (No Verifier) vs V1 (Nano) vs V2 (Mini) — 20-Case Maintenance Suite</span>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background: var(--chart-1, #2563eb);"></span>V0 Primary (mini)</span>
+        <span class="legend-item"><span class="swatch" style="background: var(--chart-2, #f59e0b);"></span>V1 + Nano Verifier</span>
+        <span class="legend-item"><span class="swatch" style="background: var(--chart-3, #8b5cf6);"></span>V2 + Mini Verifier</span>
+      </div>
+    </div>
+
+    <div class="bar-group">
+      <div class="bar-header">
+        <span class="bar-name">Contradiction Recall on Faulty Mutants (F)</span>
+        <span class="bar-target">Target ≥ 80–85%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-lbl">V0 (Winner)</span>
+        <div class="track"><div class="fill" style="width:93.3%; background: var(--chart-1, #2563eb);"></div><div class="target-line" style="left:85%;"></div></div>
+        <span class="bar-val">93.3%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-lbl">V1 (+Nano)</span>
+        <div class="track"><div class="fill" style="width:86.7%; background: var(--chart-2, #f59e0b);"></div><div class="target-line" style="left:85%;"></div></div>
+        <span class="bar-val">86.7%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-lbl">V2 (+Mini)</span>
+        <div class="track"><div class="fill" style="width:86.7%; background: var(--chart-3, #8b5cf6);"></div><div class="target-line" style="left:85%;"></div></div>
+        <span class="bar-val">86.7%</span>
+      </div>
+    </div>
+
+    <div class="bar-group">
+      <div class="bar-header">
+        <span class="bar-name">Behavioral-Finding Precision (F catches vs R + P + U01–U02)</span>
+        <span class="bar-target">Target ≥ 90%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-lbl">V0 / V1 / V2</span>
+        <div class="track"><div class="fill" style="width:100%; background: var(--success, #16a34a);"></div><div class="target-line" style="left:90%;"></div></div>
+        <span class="bar-val">100.0%</span>
+      </div>
+    </div>
+
+    <div class="bar-group">
+      <div class="bar-header">
+        <span class="bar-name">Refactor Silence (P) &amp; Unverifiable Preservation (U01–U02)</span>
+        <span class="bar-target">Target ≥ 95% / 100%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-lbl">V0 / V1 / V2</span>
+        <div class="track"><div class="fill" style="width:100%; background: var(--success, #16a34a);"></div><div class="target-line" style="left:95%;"></div></div>
+        <span class="bar-val">100.0%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="mini-card">
+      <div class="mini-title">Why V1 &amp; V2 Verifiers Are Dropped</div>
+      <div class="flow-row">
+        <span>False positives eliminated</span>
+        <span class="badge badge-warn">0 FP</span>
+      </div>
+      <div class="flow-row">
+        <span>True defects lost (M06 null guard)</span>
+        <span class="badge badge-bad">−1 TP (−6.6pp)</span>
+      </div>
+      <div class="flow-row">
+        <span>Extra latency per flagged claim</span>
+        <span class="badge badge-warn">+1.0–1.1s</span>
+      </div>
+      <div class="flow-row">
+        <span>Deterministic guard saves on F</span>
+        <span class="badge badge-ok">20/20 blocked</span>
+      </div>
+    </div>
+
+    <div class="mini-card">
+      <div class="mini-title">Safe Edits &amp; Idempotence (S01–S03)</div>
+      <div class="flow-row">
+        <span>Run 1: LLM-only structural discovery</span>
+        <span class="badge badge-bad">0/3 edits</span>
+      </div>
+      <div class="flow-row">
+        <span>Run 2: Roslyn findings fed to prompt</span>
+        <span class="badge badge-ok">3/3 edits</span>
+      </div>
+      <div class="flow-row">
+        <span>Ignored &lt;remarks&gt; byte-identical</span>
+        <span class="badge badge-ok">100% PASS</span>
+      </div>
+      <div class="flow-row">
+        <span>Pass-2 single-pass idempotence</span>
+        <span class="badge badge-ok">3/3 PASS</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

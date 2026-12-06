@@ -1,0 +1,3315 @@
+{
+  "timestampUtc": "2026-12-05T22:56:04.4566137+00:00",
+  "dotNetVersion": ".NET 11.0.0",
+  "osDescription": "Ubuntu 26.04.1 LTS",
+  "edgeCases": [
+    {
+      "id": "E1",
+      "name": ".slnx / .sln / .csproj First-Class Loading",
+      "passed": true,
+      "summary": "MSBuildWorkspace 5.12.0 cleanly loads .slnx, .sln, .csproj, and ReScribe.slnx with zero WorkspaceFailed errors and full cross-project SemanticModel resolution.",
+      "details": [
+        "E1.slnx: projects=2, E1.App refs=176, compileErrors=0, crossProjCall=M:E1.Core.Calculator.Add(System.Int32,System.Int32) =\u003E OK",
+        "E1.sln: projects=2, E1.App refs=176, compileErrors=0 =\u003E OK",
+        "E1.App.csproj direct: solutionProjectsLoaded=2, refs=176, compileErrors=0 =\u003E OK",
+        "ReScribe.slnx (real repo): projects=[ReScribe.Core, ReScribe.Core.Test], compileErrors=0 =\u003E OK"
+      ],
+      "workspaceDiagnostics": [],
+      "elapsedMs": 2847.2
+    },
+    {
+      "id": "E2",
+      "name": "Multi-Targeted Project \u0026 Highest-TFM Selection",
+      "passed": true,
+      "summary": "MSBuildWorkspace loads one Project per TFM sharing the same FilePath; deterministic highest-TFM selection picks net11.0 with NET11_0_OR_GREATER active. Global TargetFramework override is safe only for single-project opens, not mixed-TFM solutions.",
+      "details": [
+        "Default OpenProjectAsync(multi-target): Roslyn created 3 Project entries: [E2.MultiTarget(net8.0), E2.MultiTarget(net10.0), E2.MultiTarget(net11.0)]",
+        "  GetDocumentIdsWithFilePath returned 3 doc IDs, all sharing FilePath=/home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E2_MultiTarget/E2.MultiTarget/E2.MultiTarget.csproj (distinct FilePaths=1)",
+        "  Highest-TFM selector picked: \u0027E2.MultiTarget(net11.0)\u0027 | NET symbols=[NET, NET10_0_OR_GREATER, NET11_0, NET11_0_OR_GREATER, NET5_0_OR_GREATER, NET6_0_OR_GREATER] | Net11OnlyHelper visible=True",
+        "OpenProjectAsync with TargetFramework=net11.0: loaded 1 Project (\u0027E2.MultiTarget\u0027), NET11_0_OR_GREATER=True =\u003E OK",
+        "Mixed-TFM OpenSolutionAsync WITH global TargetFramework=net11.0: loaded 2 projects, E2.SingleNet8 refs=176, compileErrors=0, E2.SingleNet8 NET symbols=[NET, NET10_0_OR_GREATER, NET11_0, NET11_0_OR_GREATER, NET5_0_OR_GREATER] (SILENTLY CORRUPTED net8.0 -\u003E net11.0!)",
+        "Mixed-TFM OpenSolutionAsync WITHOUT global TargetFramework: loaded 4 Project entries across 2 .csproj files; highest-TFM per csproj =\u003E [E2.MultiTarget(net11.0), E2.SingleNet8], E2.SingleNet8 NET symbols=[NET, NET5_0_OR_GREATER, NET6_0_OR_GREATER, NET7_0_OR_GREATER, NET8_0], wsDiags=0"
+      ],
+      "workspaceDiagnostics": [],
+      "elapsedMs": 1772.7
+    },
+    {
+      "id": "E3",
+      "name": "Source-Generated Trees ([GeneratedRegex] \u002B [JsonSerializable])",
+      "passed": true,
+      "summary": "Incremental BCL source generators execute inside GetCompilationAsync(), callers resolve generated members with 0 errors, and generated/Designer files are cleanly excluded from edits.",
+      "details": [
+        "SourceGeneratedDocuments count=7 (RegexGen=True, JsonGen=True)",
+        "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.Json.SourceGeneration/System.Text.Json.SourceGeneration.JsonSourceGenerator/OrderJsonContext.Decimal.g.cs",
+        "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.Json.SourceGeneration/System.Text.Json.SourceGeneration.JsonSourceGenerator/OrderJsonContext.String.g.cs",
+        "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.RegularExpressions.Generator/System.Text.RegularExpressions.Generator.RegexGenerator/RegexGenerator.g.cs",
+        "  genDoc: /home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E3_SourceGen/obj/Debug/net11.0/System.Text.Json.SourceGeneration/System.Text.Json.SourceGeneration.JsonSourceGenerator/OrderJsonContext.GetJsonTypeInfo.g.cs",
+        "Compilation.SyntaxTrees total=12, auto-generated detected=11",
+        "Regular project.Documents editable=[OrderParser.cs], excluded=[LegacyForm.Designer.cs, E3.SourceGen.GlobalUsings.g.cs, .NETCoreApp,Version=v11.0.AssemblyAttributes.cs, E3.SourceGen.AssemblyInfo.cs]",
+        "SemanticModel resolved calls: [System.Text.RegularExpressions.Regex.IsMatch(string) | E3.SourceGen.OrderParser.OrderCodeRegex() | System.Text.Json.JsonSerializer.Serialize\u003CE3.SourceGen.OrderDto\u003E(E3.SourceGen.OrderDto, System.Text.Json.Serialization.Metadata.JsonTypeInfo\u003CE3.SourceGen.OrderDto\u003E)] ; JsonContext.OrderDto=E3.SourceGen.OrderJsonContext.OrderDto",
+        "Compilation errors: 0"
+      ],
+      "workspaceDiagnostics": [],
+      "elapsedMs": 611.3
+    },
+    {
+      "id": "E4",
+      "name": "Linked File Across Two Projects with Differing #if Symbols",
+      "passed": true,
+      "summary": "Both Strategy A (GetDocumentIdsWithFilePath) and Strategy B\u0027s lightweight XML ownership pre-check reliably detect multi-project ownership of SharedUtil.cs (E4.ProjA vs E4.ProjB), enabling fast exit 2 unless --project is passed.",
+      "details": [
+        "Strategy A (OpenSolutionAsync): GetDocumentIdsWithFilePath found 2 doc IDs across 2 distinct projects: E4.ProjA(FEATURE_A=True,FEATURE_B=False), E4.ProjB(FEATURE_A=False,FEATURE_B=True)",
+        "Strategy B lightweight pre-check (2.22 ms, no MSBuild): ambiguous=True, owners=[E4.ProjA.csproj, E4.ProjB.csproj] =\u003E OK",
+        "Explicit --project E4.ProjA.csproj: FEATURE_A=True, FEATURE_B=False =\u003E OK"
+      ],
+      "workspaceDiagnostics": [],
+      "elapsedMs": 748.1
+    },
+    {
+      "id": "E5",
+      "name": "Missing dotnet restore Detection (No Implicit Restore)",
+      "passed": true,
+      "summary": "Deterministic obj/project.assets.json pre-check catches unrestored projects in \u003C1ms; MSBuildWorkspace never runs implicit restore and surfaces WorkspaceFailed / missing metadata references when opened unrestored.",
+      "details": [
+        "Fast pre-check (0.52 ms): IsRestored=False, Missing=[obj/project.assets.json]",
+        "MSBuildWorkspace without restore: threw=false, ws.Diagnostics=0, handlerDiags=0, MetadataReferences=176, CompileErrors=3, ImplicitRestoreTriggered=False",
+        "  Sample compile errors: CS0246: The type or namespace name \u0027Humanizer\u0027 could not be found (are you missing a using directive or an assembly reference?) | CS1061: \u0027string\u0027 does not contain a definition for \u0027ToQuantity\u0027 and no accessible extension method \u0027ToQuantity\u0027 accepting a first argument of type \u0027string\u0027 could be found (are you missing a using directive or an assembly reference?) | CS1061: \u0027ServiceCollection\u0027 does not contain a definition for \u0027BuildServiceProvider\u0027 and no accessible extension method \u0027BuildServiceProvider\u0027 accepting a first argument of type \u0027ServiceCollection\u0027 could be found (are you missing a using directive or an assembly reference?)"
+      ],
+      "workspaceDiagnostics": [],
+      "elapsedMs": 355.4
+    },
+    {
+      "id": "E6",
+      "name": "Partial Solution Failure Isolation",
+      "passed": true,
+      "summary": "OpenSolutionAsync isolates HealthyApp cleanly while surfacing WorkspaceFailed diagnostics for broken siblings; OpenProjectAsync avoids touching broken siblings altogether (0 WorkspaceFailed events).",
+      "details": [
+        "  Loaded in solution: HealthyApp=True(refs=176), BrokenXml=True(docs=0,refs=1 \u2014 empty stub!), MissingImport=True(docs=1,refs=176 \u2014 Roslyn IgnoreMissingImports), BrokenCode=True(docs=3)",
+        "  ws.Diagnostics.Count=1, handlerDiags=1",
+        "  diag: [handler][E6.slnx][Failure] Msbuild failed when processing the file \u0027/home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E6_PartialFailure/BrokenXml/E6...",
+        "Strategy A (OpenSolutionAsync): loadedProjects=[E6.BrokenCode, E6.BrokenXml, E6.HealthyApp, E6.MissingImport], HealthyApp refs=176, HealthyApp compileErrors=0, ws.Diagnostics=1 =\u003E OK",
+        "Strategy B (OpenProjectAsync): HealthyApp refs=176, compileErrors=0, ws.Diagnostics=0 (broken siblings never touched!) =\u003E OK"
+      ],
+      "workspaceDiagnostics": [
+        "[handler][E6.slnx][Failure] Msbuild failed when processing the file \u0027/home/eriksalt/proj/ReScribe/spikes/Spike17.WorkspaceLoading/fixtures/edge-cases/E6_PartialFailure/BrokenXml/E6.BrokenXml.csproj\u0027 with message: The project file could not be loaded. \u0027\u003C\u0027 is an unexpected token. The expected token is \u0027\u003E\u0027. Line 5, position 1."
+      ],
+      "elapsedMs": 820.3
+    }
+  ],
+  "benchmarkSummaries": [
+    {
+      "workloadName": "1-file-midstack (OrderHandler.cs)",
+      "strategy": "A",
+      "loadedProjectCount": 20,
+      "compiledProjectCount": 1,
+      "targetMemberCount": 3,
+      "coldRun": {
+        "strategy": "A",
+        "workloadName": "1-file-midstack (OrderHandler.cs)",
+        "runKind": "cold",
+        "runIndex": 0,
+        "loadedProjectCount": 20,
+        "compiledProjectCount": 1,
+        "targetFileCount": 1,
+        "targetMemberCount": 3,
+        "workspaceErrorCount": 1,
+        "workspaceWarningCount": 0,
+        "timing": {
+          "locatorRegisterMs": 12.3,
+          "discoveryAndPreCheckMs": 0.4,
+          "workspaceOpenMs": 1921.9,
+          "compilationMs": 742.9,
+          "packetBuildMs": 325.4,
+          "totalPipelineMs": 3023.4,
+          "processWallMs": 3062.2
+        },
+        "memory": {
+          "mainPeakRssMb": 213.06,
+          "childPeakRssMb": 166.2,
+          "combinedPeakRssMb": 297.99,
+          "maxChildProcessCount": 1
+        },
+        "packets": [
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+            "charLength": 1023
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+            "charLength": 9920
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderHandler",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+            "charLength": 10267
+          }
+        ]
+      },
+      "warmRuns": [
+        {
+          "strategy": "A",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 1,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.1,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1995.4,
+            "compilationMs": 738.2,
+            "packetBuildMs": 305.2,
+            "totalPipelineMs": 3079,
+            "processWallMs": 3113.8
+          },
+          "memory": {
+            "mainPeakRssMb": 215.35,
+            "childPeakRssMb": 168.04,
+            "combinedPeakRssMb": 300.88,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 2,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 13.2,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1832.7,
+            "compilationMs": 739.2,
+            "packetBuildMs": 301.9,
+            "totalPipelineMs": 2909.5,
+            "processWallMs": 2937.1
+          },
+          "memory": {
+            "mainPeakRssMb": 211.05,
+            "childPeakRssMb": 165.98,
+            "combinedPeakRssMb": 301.13,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 3,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.3,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1986.5,
+            "compilationMs": 811.2,
+            "packetBuildMs": 308.5,
+            "totalPipelineMs": 3145.3,
+            "processWallMs": 3181.3
+          },
+          "memory": {
+            "mainPeakRssMb": 210.39,
+            "childPeakRssMb": 165.68,
+            "combinedPeakRssMb": 298.41,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 4,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.1,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1922.2,
+            "compilationMs": 735.1,
+            "packetBuildMs": 298.3,
+            "totalPipelineMs": 2987.1,
+            "processWallMs": 3030.4
+          },
+          "memory": {
+            "mainPeakRssMb": 214.52,
+            "childPeakRssMb": 165.75,
+            "combinedPeakRssMb": 297.77,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 5,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 2010.2,
+            "compilationMs": 739.9,
+            "packetBuildMs": 303.7,
+            "totalPipelineMs": 3085.7,
+            "processWallMs": 3125.2
+          },
+          "memory": {
+            "mainPeakRssMb": 214.25,
+            "childPeakRssMb": 166.34,
+            "combinedPeakRssMb": 299.39,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        }
+      ],
+      "warmMedianTotalMs": 3079,
+      "warmP95TotalMs": 3145.3,
+      "warmMedianOpenMs": 1986.5,
+      "warmMedianCompileMs": 739.2,
+      "warmMedianPacketMs": 303.7,
+      "warmMedianDiscoveryMs": 0.4,
+      "warmMedianLocatorMs": 12.2,
+      "warmMedianMainRssMb": 214.2,
+      "warmMedianCombinedRssMb": 299.4
+    },
+    {
+      "workloadName": "1-file-midstack (OrderHandler.cs)",
+      "strategy": "B",
+      "loadedProjectCount": 9,
+      "compiledProjectCount": 1,
+      "targetMemberCount": 3,
+      "coldRun": {
+        "strategy": "B",
+        "workloadName": "1-file-midstack (OrderHandler.cs)",
+        "runKind": "cold",
+        "runIndex": 0,
+        "loadedProjectCount": 9,
+        "compiledProjectCount": 1,
+        "targetFileCount": 1,
+        "targetMemberCount": 3,
+        "workspaceErrorCount": 1,
+        "workspaceWarningCount": 0,
+        "timing": {
+          "locatorRegisterMs": 12.2,
+          "discoveryAndPreCheckMs": 6.4,
+          "workspaceOpenMs": 1138.6,
+          "compilationMs": 748.4,
+          "packetBuildMs": 303,
+          "totalPipelineMs": 2225.7,
+          "processWallMs": 2261.5
+        },
+        "memory": {
+          "mainPeakRssMb": 208.03,
+          "childPeakRssMb": 148.68,
+          "combinedPeakRssMb": 271.43,
+          "maxChildProcessCount": 1
+        },
+        "packets": [
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+            "charLength": 1023
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+            "charLength": 9920
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderHandler",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+            "charLength": 10267
+          }
+        ]
+      },
+      "warmRuns": [
+        {
+          "strategy": "B",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 1,
+          "loadedProjectCount": 9,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.4,
+            "discoveryAndPreCheckMs": 6.7,
+            "workspaceOpenMs": 1172.9,
+            "compilationMs": 769.4,
+            "packetBuildMs": 308.2,
+            "totalPipelineMs": 2291.9,
+            "processWallMs": 2322.1
+          },
+          "memory": {
+            "mainPeakRssMb": 210.01,
+            "childPeakRssMb": 151.07,
+            "combinedPeakRssMb": 273.63,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 2,
+          "loadedProjectCount": 9,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.4,
+            "discoveryAndPreCheckMs": 6.7,
+            "workspaceOpenMs": 1103.2,
+            "compilationMs": 767.1,
+            "packetBuildMs": 301.6,
+            "totalPipelineMs": 2214.3,
+            "processWallMs": 2243.9
+          },
+          "memory": {
+            "mainPeakRssMb": 212.57,
+            "childPeakRssMb": 146.54,
+            "combinedPeakRssMb": 269.69,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 3,
+          "loadedProjectCount": 9,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.5,
+            "discoveryAndPreCheckMs": 6.8,
+            "workspaceOpenMs": 1150.3,
+            "compilationMs": 759.2,
+            "packetBuildMs": 298.1,
+            "totalPipelineMs": 2246.6,
+            "processWallMs": 2271
+          },
+          "memory": {
+            "mainPeakRssMb": 208.54,
+            "childPeakRssMb": 150.72,
+            "combinedPeakRssMb": 272.74,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 4,
+          "loadedProjectCount": 9,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.3,
+            "discoveryAndPreCheckMs": 6.6,
+            "workspaceOpenMs": 1172.7,
+            "compilationMs": 748.6,
+            "packetBuildMs": 285.6,
+            "totalPipelineMs": 2244.1,
+            "processWallMs": 2270
+          },
+          "memory": {
+            "mainPeakRssMb": 214.12,
+            "childPeakRssMb": 148.59,
+            "combinedPeakRssMb": 269.41,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-midstack (OrderHandler.cs)",
+          "runKind": "warm",
+          "runIndex": 5,
+          "loadedProjectCount": 9,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 3,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 6.5,
+            "workspaceOpenMs": 1149.5,
+            "compilationMs": 738.2,
+            "packetBuildMs": 289.4,
+            "totalPipelineMs": 2212.5,
+            "processWallMs": 2239.8
+          },
+          "memory": {
+            "mainPeakRssMb": 210.55,
+            "childPeakRssMb": 148.85,
+            "combinedPeakRssMb": 271.76,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            }
+          ]
+        }
+      ],
+      "warmMedianTotalMs": 2244.1,
+      "warmP95TotalMs": 2291.9,
+      "warmMedianOpenMs": 1150.3,
+      "warmMedianCompileMs": 759.2,
+      "warmMedianPacketMs": 298.1,
+      "warmMedianDiscoveryMs": 6.7,
+      "warmMedianLocatorMs": 12.4,
+      "warmMedianMainRssMb": 210.6,
+      "warmMedianCombinedRssMb": 271.8
+    },
+    {
+      "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+      "strategy": "A",
+      "loadedProjectCount": 20,
+      "compiledProjectCount": 2,
+      "targetMemberCount": 11,
+      "coldRun": {
+        "strategy": "A",
+        "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+        "runKind": "cold",
+        "runIndex": 0,
+        "loadedProjectCount": 20,
+        "compiledProjectCount": 2,
+        "targetFileCount": 5,
+        "targetMemberCount": 11,
+        "workspaceErrorCount": 1,
+        "workspaceWarningCount": 0,
+        "timing": {
+          "locatorRegisterMs": 12.3,
+          "discoveryAndPreCheckMs": 0.4,
+          "workspaceOpenMs": 1684.9,
+          "compilationMs": 765.3,
+          "packetBuildMs": 399.6,
+          "totalPipelineMs": 2881.2,
+          "processWallMs": 2911
+        },
+        "memory": {
+          "mainPeakRssMb": 221.44,
+          "childPeakRssMb": 164.91,
+          "combinedPeakRssMb": 296.97,
+          "maxChildProcessCount": 1
+        },
+        "packets": [
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+            "charLength": 1023
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+            "charLength": 9920
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderHandler",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+            "charLength": 10267
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+            "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+            "charLength": 2243
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderPricingService",
+            "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+            "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+            "charLength": 2248
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+            "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+            "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+            "charLength": 3417
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderValidator",
+            "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+            "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+            "charLength": 3509
+          },
+          {
+            "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+            "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+            "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+            "charLength": 2172
+          },
+          {
+            "docId": "T:Bench.App.ReportingService.ReportFormatter",
+            "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+            "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+            "charLength": 2174
+          },
+          {
+            "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+            "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+            "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+            "charLength": 9732
+          },
+          {
+            "docId": "T:Bench.App.ReportingService.ReportGenerator",
+            "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+            "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+            "charLength": 10021
+          }
+        ]
+      },
+      "warmRuns": [
+        {
+          "strategy": "A",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 1,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1718,
+            "compilationMs": 759.4,
+            "packetBuildMs": 412.3,
+            "totalPipelineMs": 2924,
+            "processWallMs": 2947.7
+          },
+          "memory": {
+            "mainPeakRssMb": 221.2,
+            "childPeakRssMb": 165.87,
+            "combinedPeakRssMb": 299.21,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 2,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.3,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1848.8,
+            "compilationMs": 753.5,
+            "packetBuildMs": 394.3,
+            "totalPipelineMs": 3033.9,
+            "processWallMs": 3072.4
+          },
+          "memory": {
+            "mainPeakRssMb": 219.42,
+            "childPeakRssMb": 166.27,
+            "combinedPeakRssMb": 298.13,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 3,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 13,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1888.2,
+            "compilationMs": 742.4,
+            "packetBuildMs": 399.2,
+            "totalPipelineMs": 3068.9,
+            "processWallMs": 3097.4
+          },
+          "memory": {
+            "mainPeakRssMb": 219.01,
+            "childPeakRssMb": 166.82,
+            "combinedPeakRssMb": 299.15,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 4,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.3,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1746.4,
+            "compilationMs": 763.8,
+            "packetBuildMs": 413,
+            "totalPipelineMs": 2964.9,
+            "processWallMs": 3007.6
+          },
+          "memory": {
+            "mainPeakRssMb": 217.02,
+            "childPeakRssMb": 165.48,
+            "combinedPeakRssMb": 298.04,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 5,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1998.4,
+            "compilationMs": 774,
+            "packetBuildMs": 402,
+            "totalPipelineMs": 3206.6,
+            "processWallMs": 3248
+          },
+          "memory": {
+            "mainPeakRssMb": 215.75,
+            "childPeakRssMb": 167.61,
+            "combinedPeakRssMb": 299.23,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        }
+      ],
+      "warmMedianTotalMs": 3033.9,
+      "warmP95TotalMs": 3206.6,
+      "warmMedianOpenMs": 1848.8,
+      "warmMedianCompileMs": 759.4,
+      "warmMedianPacketMs": 402,
+      "warmMedianDiscoveryMs": 0.4,
+      "warmMedianLocatorMs": 12.3,
+      "warmMedianMainRssMb": 219,
+      "warmMedianCombinedRssMb": 299.1
+    },
+    {
+      "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+      "strategy": "B",
+      "loadedProjectCount": 12,
+      "compiledProjectCount": 2,
+      "targetMemberCount": 11,
+      "coldRun": {
+        "strategy": "B",
+        "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+        "runKind": "cold",
+        "runIndex": 0,
+        "loadedProjectCount": 12,
+        "compiledProjectCount": 2,
+        "targetFileCount": 5,
+        "targetMemberCount": 11,
+        "workspaceErrorCount": 1,
+        "workspaceWarningCount": 0,
+        "timing": {
+          "locatorRegisterMs": 13.5,
+          "discoveryAndPreCheckMs": 5.6,
+          "workspaceOpenMs": 1704.7,
+          "compilationMs": 762.4,
+          "packetBuildMs": 407.1,
+          "totalPipelineMs": 2918.8,
+          "processWallMs": 2965
+        },
+        "memory": {
+          "mainPeakRssMb": 218.7,
+          "childPeakRssMb": 148.12,
+          "combinedPeakRssMb": 268.76,
+          "maxChildProcessCount": 1
+        },
+        "packets": [
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+            "charLength": 1023
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+            "charLength": 9920
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderHandler",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+            "charLength": 10267
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+            "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+            "charLength": 2243
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderPricingService",
+            "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+            "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+            "charLength": 2248
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+            "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+            "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+            "charLength": 3417
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderValidator",
+            "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+            "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+            "charLength": 3509
+          },
+          {
+            "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+            "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+            "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+            "charLength": 2172
+          },
+          {
+            "docId": "T:Bench.App.ReportingService.ReportFormatter",
+            "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+            "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+            "charLength": 2174
+          },
+          {
+            "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+            "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+            "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+            "charLength": 9732
+          },
+          {
+            "docId": "T:Bench.App.ReportingService.ReportGenerator",
+            "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+            "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+            "charLength": 10021
+          }
+        ]
+      },
+      "warmRuns": [
+        {
+          "strategy": "B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 1,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 13.1,
+            "discoveryAndPreCheckMs": 5.8,
+            "workspaceOpenMs": 1694.5,
+            "compilationMs": 756.6,
+            "packetBuildMs": 438.1,
+            "totalPipelineMs": 2935.4,
+            "processWallMs": 2963
+          },
+          "memory": {
+            "mainPeakRssMb": 219.47,
+            "childPeakRssMb": 146.45,
+            "combinedPeakRssMb": 271.35,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 2,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.4,
+            "discoveryAndPreCheckMs": 5.5,
+            "workspaceOpenMs": 1705,
+            "compilationMs": 741.5,
+            "packetBuildMs": 399.5,
+            "totalPipelineMs": 2884.2,
+            "processWallMs": 2921.1
+          },
+          "memory": {
+            "mainPeakRssMb": 216.27,
+            "childPeakRssMb": 150.84,
+            "combinedPeakRssMb": 273.82,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 3,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.4,
+            "discoveryAndPreCheckMs": 5.9,
+            "workspaceOpenMs": 1741.2,
+            "compilationMs": 755.6,
+            "packetBuildMs": 405.7,
+            "totalPipelineMs": 2944.8,
+            "processWallMs": 2984.5
+          },
+          "memory": {
+            "mainPeakRssMb": 215.23,
+            "childPeakRssMb": 150.54,
+            "combinedPeakRssMb": 273.41,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 4,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 5.6,
+            "workspaceOpenMs": 1775.9,
+            "compilationMs": 743.8,
+            "packetBuildMs": 443.3,
+            "totalPipelineMs": 3006.1,
+            "processWallMs": 3033.9
+          },
+          "memory": {
+            "mainPeakRssMb": 214.86,
+            "childPeakRssMb": 152.79,
+            "combinedPeakRssMb": 275.62,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 5,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 5.7,
+            "workspaceOpenMs": 1634.5,
+            "compilationMs": 755.3,
+            "packetBuildMs": 400,
+            "totalPipelineMs": 2830.2,
+            "processWallMs": 2862.3
+          },
+          "memory": {
+            "mainPeakRssMb": 216.44,
+            "childPeakRssMb": 146.33,
+            "combinedPeakRssMb": 269.55,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        }
+      ],
+      "warmMedianTotalMs": 2935.4,
+      "warmP95TotalMs": 3006.1,
+      "warmMedianOpenMs": 1705,
+      "warmMedianCompileMs": 755.3,
+      "warmMedianPacketMs": 405.7,
+      "warmMedianDiscoveryMs": 5.7,
+      "warmMedianLocatorMs": 12.4,
+      "warmMedianMainRssMb": 216.3,
+      "warmMedianCombinedRssMb": 273.4
+    },
+    {
+      "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+      "strategy": "B\u002B",
+      "loadedProjectCount": 12,
+      "compiledProjectCount": 2,
+      "targetMemberCount": 11,
+      "coldRun": {
+        "strategy": "B\u002B",
+        "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+        "runKind": "cold",
+        "runIndex": 0,
+        "loadedProjectCount": 12,
+        "compiledProjectCount": 2,
+        "targetFileCount": 5,
+        "targetMemberCount": 11,
+        "workspaceErrorCount": 1,
+        "workspaceWarningCount": 0,
+        "timing": {
+          "locatorRegisterMs": 12.2,
+          "discoveryAndPreCheckMs": 5.7,
+          "workspaceOpenMs": 1305.2,
+          "compilationMs": 759.5,
+          "packetBuildMs": 398.7,
+          "totalPipelineMs": 2500.3,
+          "processWallMs": 2527.6
+        },
+        "memory": {
+          "mainPeakRssMb": 220.16,
+          "childPeakRssMb": 159.37,
+          "combinedPeakRssMb": 287.63,
+          "maxChildProcessCount": 1
+        },
+        "packets": [
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+            "charLength": 1023
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+            "charLength": 9920
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderHandler",
+            "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+            "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+            "charLength": 10267
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+            "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+            "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+            "charLength": 2243
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderPricingService",
+            "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+            "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+            "charLength": 2248
+          },
+          {
+            "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+            "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+            "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+            "charLength": 3417
+          },
+          {
+            "docId": "T:Bench.App.OrderService.OrderValidator",
+            "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+            "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+            "charLength": 3509
+          },
+          {
+            "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+            "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+            "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+            "charLength": 2172
+          },
+          {
+            "docId": "T:Bench.App.ReportingService.ReportFormatter",
+            "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+            "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+            "charLength": 2174
+          },
+          {
+            "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+            "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+            "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+            "charLength": 9732
+          },
+          {
+            "docId": "T:Bench.App.ReportingService.ReportGenerator",
+            "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+            "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+            "charLength": 10021
+          }
+        ]
+      },
+      "warmRuns": [
+        {
+          "strategy": "B\u002B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 1,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.4,
+            "discoveryAndPreCheckMs": 5.7,
+            "workspaceOpenMs": 1238.5,
+            "compilationMs": 777.6,
+            "packetBuildMs": 435.1,
+            "totalPipelineMs": 2488.5,
+            "processWallMs": 2513.5
+          },
+          "memory": {
+            "mainPeakRssMb": 219.73,
+            "childPeakRssMb": 154.43,
+            "combinedPeakRssMb": 283.71,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B\u002B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 2,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 5.8,
+            "workspaceOpenMs": 1384.3,
+            "compilationMs": 750.9,
+            "packetBuildMs": 450.3,
+            "totalPipelineMs": 2629.2,
+            "processWallMs": 2655.2
+          },
+          "memory": {
+            "mainPeakRssMb": 220.46,
+            "childPeakRssMb": 156.96,
+            "combinedPeakRssMb": 286.95,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B\u002B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 3,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.4,
+            "discoveryAndPreCheckMs": 5.7,
+            "workspaceOpenMs": 1250.4,
+            "compilationMs": 746.9,
+            "packetBuildMs": 406.3,
+            "totalPipelineMs": 2445.7,
+            "processWallMs": 2485.9
+          },
+          "memory": {
+            "mainPeakRssMb": 215.59,
+            "childPeakRssMb": 154.66,
+            "combinedPeakRssMb": 283.75,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B\u002B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 4,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.3,
+            "discoveryAndPreCheckMs": 5.6,
+            "workspaceOpenMs": 1261.9,
+            "compilationMs": 756.5,
+            "packetBuildMs": 395.3,
+            "totalPipelineMs": 2449.4,
+            "processWallMs": 2482.6
+          },
+          "memory": {
+            "mainPeakRssMb": 216.61,
+            "childPeakRssMb": 154.82,
+            "combinedPeakRssMb": 283.91,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        },
+        {
+          "strategy": "B\u002B",
+          "workloadName": "5-files-2proj (OrderService \u002B ReportingService)",
+          "runKind": "warm",
+          "runIndex": 5,
+          "loadedProjectCount": 12,
+          "compiledProjectCount": 2,
+          "targetFileCount": 5,
+          "targetMemberCount": 11,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.1,
+            "discoveryAndPreCheckMs": 5.6,
+            "workspaceOpenMs": 1396.6,
+            "compilationMs": 761.7,
+            "packetBuildMs": 410.5,
+            "totalPipelineMs": 2606,
+            "processWallMs": 2635.1
+          },
+          "memory": {
+            "mainPeakRssMb": 216.27,
+            "childPeakRssMb": 159.47,
+            "combinedPeakRssMb": 289.45,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.#ctor(Bench.Contracts.IOrderSerializer,Microsoft.Extensions.Logging.ILogger{Bench.App.OrderService.OrderHandler},Bench.App.OrderService.OrderPricingService)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "54999e8bd7b3b76d17d06b1db2554be130595ab8866792ed9fbee9969d90d141",
+              "charLength": 1023
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderHandler.SubmitOrder(System.String,Bench.Primitives.Money,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "cb1c7249ff1d153a0d61dc56d5636ef47e043089f056ef31b28e1516238ce814",
+              "charLength": 9920
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderHandler",
+              "filePath": "src/Bench.App.OrderService/OrderHandler.cs",
+              "sha256Hex": "ea22dd96a607b943458ed0abba98d4333af73a39e3c967b68604c82473e13bf5",
+              "charLength": 10267
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderPricingService.ComputeFinalTotal(Bench.Domain.Orders.Order,System.Decimal)",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "c1231d0bba86a3428f4b0b3e80601ab5332601d47a5064c8c2a8e84ee81a54f8",
+              "charLength": 2243
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderPricingService",
+              "filePath": "src/Bench.App.OrderService/OrderPricingService.cs",
+              "sha256Hex": "7c970ece48d9f14005b7716adbd2f14371a7251b01c3969d322a663c45013fb9",
+              "charLength": 2248
+            },
+            {
+              "docId": "M:Bench.App.OrderService.OrderValidator.IsAcceptable(Bench.Domain.Orders.Order,System.Collections.Generic.IReadOnlyList{Bench.Domain.Orders.OrderLine})",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "3a8cc071fc134f384546624d7be8b1e358aa0daa5ec895ca39fa7d080f72b515",
+              "charLength": 3417
+            },
+            {
+              "docId": "T:Bench.App.OrderService.OrderValidator",
+              "filePath": "src/Bench.App.OrderService/OrderValidator.cs",
+              "sha256Hex": "8e9c791c75331269349b9431943456de5916f008ff8606992d17d9fdc6c181d9",
+              "charLength": 3509
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportFormatter.FormatLine(System.String,System.Decimal)",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "79c27006768baa84b31257b1fcc24564ab5d9bb36c6b830a5ecf86b44e3df341",
+              "charLength": 2172
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportFormatter",
+              "filePath": "src/Bench.App.ReportingService/ReportFormatter.cs",
+              "sha256Hex": "9ffaa39a2f59f808e9e7b566f5709978d1ef9756f12f2479006b91d42e86a898",
+              "charLength": 2174
+            },
+            {
+              "docId": "M:Bench.App.ReportingService.ReportGenerator.SummarizeByCurrency(System.Collections.Generic.IEnumerable{Bench.Domain.Orders.Order},System.String)",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "9604c6d454deefcf5d0dafd7fe0c5dfa833c425297602966d480485b3ca53a14",
+              "charLength": 9732
+            },
+            {
+              "docId": "T:Bench.App.ReportingService.ReportGenerator",
+              "filePath": "src/Bench.App.ReportingService/ReportGenerator.cs",
+              "sha256Hex": "5beb4a842610b1ece1c24e0a9efa1701817fb5097d4fddf18565432b02f0737c",
+              "charLength": 10021
+            }
+          ]
+        }
+      ],
+      "warmMedianTotalMs": 2488.5,
+      "warmP95TotalMs": 2629.2,
+      "warmMedianOpenMs": 1261.9,
+      "warmMedianCompileMs": 756.5,
+      "warmMedianPacketMs": 410.5,
+      "warmMedianDiscoveryMs": 5.7,
+      "warmMedianLocatorMs": 12.3,
+      "warmMedianMainRssMb": 216.6,
+      "warmMedianCombinedRssMb": 283.9
+    },
+    {
+      "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+      "strategy": "A",
+      "loadedProjectCount": 20,
+      "compiledProjectCount": 1,
+      "targetMemberCount": 6,
+      "coldRun": {
+        "strategy": "A",
+        "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+        "runKind": "cold",
+        "runIndex": 0,
+        "loadedProjectCount": 20,
+        "compiledProjectCount": 1,
+        "targetFileCount": 1,
+        "targetMemberCount": 6,
+        "workspaceErrorCount": 1,
+        "workspaceWarningCount": 0,
+        "timing": {
+          "locatorRegisterMs": 12.2,
+          "discoveryAndPreCheckMs": 0.4,
+          "workspaceOpenMs": 1738.6,
+          "compilationMs": 636.7,
+          "packetBuildMs": 290.4,
+          "totalPipelineMs": 2699.7,
+          "processWallMs": 2737.6
+        },
+        "memory": {
+          "mainPeakRssMb": 205.24,
+          "childPeakRssMb": 165.61,
+          "combinedPeakRssMb": 297.79,
+          "maxChildProcessCount": 1
+        },
+        "packets": [
+          {
+            "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+            "charLength": 760
+          },
+          {
+            "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+            "charLength": 3680
+          },
+          {
+            "docId": "P:Bench.Domain.Orders.Order.Code",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+            "charLength": 520
+          },
+          {
+            "docId": "P:Bench.Domain.Orders.Order.Id",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+            "charLength": 518
+          },
+          {
+            "docId": "P:Bench.Domain.Orders.Order.Total",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+            "charLength": 534
+          },
+          {
+            "docId": "T:Bench.Domain.Orders.Order",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+            "charLength": 3918
+          }
+        ]
+      },
+      "warmRuns": [
+        {
+          "strategy": "A",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 1,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.1,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 2069.5,
+            "compilationMs": 627.5,
+            "packetBuildMs": 319.9,
+            "totalPipelineMs": 3046.5,
+            "processWallMs": 3078.7
+          },
+          "memory": {
+            "mainPeakRssMb": 210.45,
+            "childPeakRssMb": 167.85,
+            "combinedPeakRssMb": 301.78,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 2,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1852.5,
+            "compilationMs": 630,
+            "packetBuildMs": 285.5,
+            "totalPipelineMs": 2798.5,
+            "processWallMs": 2827.6
+          },
+          "memory": {
+            "mainPeakRssMb": 208.84,
+            "childPeakRssMb": 165.64,
+            "combinedPeakRssMb": 298.48,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 3,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.3,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1816.8,
+            "compilationMs": 642.6,
+            "packetBuildMs": 290.9,
+            "totalPipelineMs": 2783.9,
+            "processWallMs": 2804.1
+          },
+          "memory": {
+            "mainPeakRssMb": 207.39,
+            "childPeakRssMb": 166.32,
+            "combinedPeakRssMb": 299.57,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 4,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.1,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1759.8,
+            "compilationMs": 631.8,
+            "packetBuildMs": 285,
+            "totalPipelineMs": 2710.5,
+            "processWallMs": 2729.8
+          },
+          "memory": {
+            "mainPeakRssMb": 205.89,
+            "childPeakRssMb": 166.05,
+            "combinedPeakRssMb": 298.57,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "A",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 5,
+          "loadedProjectCount": 20,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 1,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.6,
+            "discoveryAndPreCheckMs": 0.4,
+            "workspaceOpenMs": 1866.3,
+            "compilationMs": 631.5,
+            "packetBuildMs": 288.5,
+            "totalPipelineMs": 2819.1,
+            "processWallMs": 2856.6
+          },
+          "memory": {
+            "mainPeakRssMb": 207.73,
+            "childPeakRssMb": 165.8,
+            "combinedPeakRssMb": 297.74,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        }
+      ],
+      "warmMedianTotalMs": 2798.5,
+      "warmP95TotalMs": 3046.5,
+      "warmMedianOpenMs": 1852.5,
+      "warmMedianCompileMs": 631.5,
+      "warmMedianPacketMs": 288.5,
+      "warmMedianDiscoveryMs": 0.4,
+      "warmMedianLocatorMs": 12.2,
+      "warmMedianMainRssMb": 207.7,
+      "warmMedianCombinedRssMb": 298.6
+    },
+    {
+      "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+      "strategy": "B",
+      "loadedProjectCount": 5,
+      "compiledProjectCount": 1,
+      "targetMemberCount": 6,
+      "coldRun": {
+        "strategy": "B",
+        "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+        "runKind": "cold",
+        "runIndex": 0,
+        "loadedProjectCount": 5,
+        "compiledProjectCount": 1,
+        "targetFileCount": 1,
+        "targetMemberCount": 6,
+        "workspaceErrorCount": 0,
+        "workspaceWarningCount": 0,
+        "timing": {
+          "locatorRegisterMs": 12.4,
+          "discoveryAndPreCheckMs": 6.4,
+          "workspaceOpenMs": 857.1,
+          "compilationMs": 660.6,
+          "packetBuildMs": 292.6,
+          "totalPipelineMs": 1846.7,
+          "processWallMs": 1878.7
+        },
+        "memory": {
+          "mainPeakRssMb": 203.55,
+          "childPeakRssMb": 141.61,
+          "combinedPeakRssMb": 261.52,
+          "maxChildProcessCount": 1
+        },
+        "packets": [
+          {
+            "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+            "charLength": 760
+          },
+          {
+            "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+            "charLength": 3680
+          },
+          {
+            "docId": "P:Bench.Domain.Orders.Order.Code",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+            "charLength": 520
+          },
+          {
+            "docId": "P:Bench.Domain.Orders.Order.Id",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+            "charLength": 518
+          },
+          {
+            "docId": "P:Bench.Domain.Orders.Order.Total",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+            "charLength": 534
+          },
+          {
+            "docId": "T:Bench.Domain.Orders.Order",
+            "filePath": "src/Bench.Domain.Orders/Order.cs",
+            "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+            "charLength": 3918
+          }
+        ]
+      },
+      "warmRuns": [
+        {
+          "strategy": "B",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 1,
+          "loadedProjectCount": 5,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 0,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 6.3,
+            "workspaceOpenMs": 890.1,
+            "compilationMs": 641.1,
+            "packetBuildMs": 300.1,
+            "totalPipelineMs": 1867.8,
+            "processWallMs": 1891.3
+          },
+          "memory": {
+            "mainPeakRssMb": 202.59,
+            "childPeakRssMb": 141.74,
+            "combinedPeakRssMb": 264.22,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 2,
+          "loadedProjectCount": 5,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 0,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.5,
+            "discoveryAndPreCheckMs": 6.6,
+            "workspaceOpenMs": 877.9,
+            "compilationMs": 634.2,
+            "packetBuildMs": 299.8,
+            "totalPipelineMs": 1846.5,
+            "processWallMs": 1863.8
+          },
+          "memory": {
+            "mainPeakRssMb": 205.95,
+            "childPeakRssMb": 141.2,
+            "combinedPeakRssMb": 260.32,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 3,
+          "loadedProjectCount": 5,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 0,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 11.8,
+            "discoveryAndPreCheckMs": 6.3,
+            "workspaceOpenMs": 873.3,
+            "compilationMs": 636.8,
+            "packetBuildMs": 291.9,
+            "totalPipelineMs": 1836.6,
+            "processWallMs": 1874.2
+          },
+          "memory": {
+            "mainPeakRssMb": 202.36,
+            "childPeakRssMb": 141.82,
+            "combinedPeakRssMb": 261.55,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 4,
+          "loadedProjectCount": 5,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 0,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12,
+            "discoveryAndPreCheckMs": 6.3,
+            "workspaceOpenMs": 897.1,
+            "compilationMs": 652.2,
+            "packetBuildMs": 301.3,
+            "totalPipelineMs": 1886.4,
+            "processWallMs": 1909.5
+          },
+          "memory": {
+            "mainPeakRssMb": 205.14,
+            "childPeakRssMb": 142.12,
+            "combinedPeakRssMb": 262.68,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        },
+        {
+          "strategy": "B",
+          "workloadName": "1-file-leaf (Domain.Orders/Order.cs)",
+          "runKind": "warm",
+          "runIndex": 5,
+          "loadedProjectCount": 5,
+          "compiledProjectCount": 1,
+          "targetFileCount": 1,
+          "targetMemberCount": 6,
+          "workspaceErrorCount": 0,
+          "workspaceWarningCount": 0,
+          "timing": {
+            "locatorRegisterMs": 12.2,
+            "discoveryAndPreCheckMs": 6.5,
+            "workspaceOpenMs": 883.2,
+            "compilationMs": 681.1,
+            "packetBuildMs": 313.2,
+            "totalPipelineMs": 1925.7,
+            "processWallMs": 1964.5
+          },
+          "memory": {
+            "mainPeakRssMb": 206.29,
+            "childPeakRssMb": 141.84,
+            "combinedPeakRssMb": 261.77,
+            "maxChildProcessCount": 1
+          },
+          "packets": [
+            {
+              "docId": "M:Bench.Domain.Orders.Order.#ctor(Bench.Primitives.EntityId,System.String,Bench.Primitives.Money)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "158bf00b1bb44e0487ccde7c28b36111e192608c44356efd7935aabb33ab1364",
+              "charLength": 760
+            },
+            {
+              "docId": "M:Bench.Domain.Orders.Order.ApplyDiscount(System.Decimal)",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "701258bc85c53e807654c377d5b840138acd5f19bb47f64c250f2e520b0150f8",
+              "charLength": 3680
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Code",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "3de4a75ee33ad482a9ee99eb74b83db45b92aa5e5662b88c7405e9444d083b08",
+              "charLength": 520
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Id",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "a21396f75945ea95d114bf13d73456b7ce6afdc0729f6abe769380ee6641e177",
+              "charLength": 518
+            },
+            {
+              "docId": "P:Bench.Domain.Orders.Order.Total",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "dc61f38807d72c0d9dc4e3bacc75dd92c688cce7ffe2aee23be4c3d01aed44c5",
+              "charLength": 534
+            },
+            {
+              "docId": "T:Bench.Domain.Orders.Order",
+              "filePath": "src/Bench.Domain.Orders/Order.cs",
+              "sha256Hex": "8d50c1f7b3686f125d7d5e87f09928c0fc23eec65c0f7a14a3c07dbf32547a0c",
+              "charLength": 3918
+            }
+          ]
+        }
+      ],
+      "warmMedianTotalMs": 1867.8,
+      "warmP95TotalMs": 1925.7,
+      "warmMedianOpenMs": 883.2,
+      "warmMedianCompileMs": 641.1,
+      "warmMedianPacketMs": 300.1,
+      "warmMedianDiscoveryMs": 6.3,
+      "warmMedianLocatorMs": 12.2,
+      "warmMedianMainRssMb": 205.1,
+      "warmMedianCombinedRssMb": 261.8
+    }
+  ],
+  "equivalenceReports": [
+    {
+      "workloadName": "1-file-midstack (OrderHandler.cs) [A vs B]",
+      "strategyAMemberCount": 3,
+      "strategyBMemberCount": 3,
+      "exactByteMatches": 3,
+      "isFullyEquivalent": true,
+      "differences": []
+    },
+    {
+      "workloadName": "5-files-2proj (OrderService \u002B ReportingService) [A vs B]",
+      "strategyAMemberCount": 11,
+      "strategyBMemberCount": 11,
+      "exactByteMatches": 11,
+      "isFullyEquivalent": true,
+      "differences": []
+    },
+    {
+      "workloadName": "5-files-2proj (OrderService \u002B ReportingService) [A vs B\u002B]",
+      "strategyAMemberCount": 11,
+      "strategyBMemberCount": 11,
+      "exactByteMatches": 11,
+      "isFullyEquivalent": true,
+      "differences": []
+    },
+    {
+      "workloadName": "1-file-leaf (Domain.Orders/Order.cs) [A vs B]",
+      "strategyAMemberCount": 6,
+      "strategyBMemberCount": 6,
+      "exactByteMatches": 6,
+      "isFullyEquivalent": true,
+      "differences": []
+    }
+  ]
+}

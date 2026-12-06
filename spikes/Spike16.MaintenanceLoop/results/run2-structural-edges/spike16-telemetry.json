@@ -1,0 +1,436 @@
+{
+  "RunTimestampUtc": "2026-12-05T23:25:18.395405+00:00",
+  "TotalWallMs": 16297,
+  "Models": {
+    "Primary": "gpt-5.4-mini-2026-03-17",
+    "NanoVerifier": "gpt-5.4-nano-2026-03-17",
+    "MiniVerifier": "gpt-5.4-mini-2026-03-17"
+  },
+  "Results": [
+    {
+      "CaseId": "S01_IncompleteAccurateDoc",
+      "Variant": "Edge",
+      "ExpectedOutcome": "Accurate existing \u003Csummary\u003E, \u003Cparam name=\u0022items\u0022\u003E, and \u003Creturns\u003E omit \u003Cparam name=\u0022minLength\u0022\u003E and the exception guards. Must add missing \u003Cparam name=\u0022minLength\u0022\u003E (and optionally \u003Cexception\u003E) without rewriting existing \u003Csummary\u003E or \u003Cparam name=\u0022items\u0022\u003E.",
+      "Primary": {
+        "claims": [
+          {
+            "claim_text": "Returns non-null strings from items whose length is at least minLength, preserving order.",
+            "source_element_id": "E0",
+            "verdict": "Supported",
+            "evidence": "The method filters with \u0060s is not null \u0026\u0026 s.Length \u003E= minLength\u0060, then materializes with \u0060ToArray()\u0060, which preserves source order.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The source sequence of strings.",
+            "source_element_id": "E1",
+            "verdict": "Supported",
+            "evidence": "\u0060items\u0060 is the input sequence and is only enumerated after a null check.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The method returns the matching strings in their original order.",
+            "source_element_id": "E2",
+            "verdict": "Supported",
+            "evidence": "\u0060Where(...)\u0060 preserves enumeration order and \u0060ToArray()\u0060 keeps that order in the resulting array.",
+            "recommendation": "none"
+          }
+        ],
+        "proposed_edits": [
+          {
+            "operation": "add_section",
+            "target_element_id": null,
+            "section_tag": "param",
+            "section_name_attr": "minLength",
+            "xml_content": "The minimum allowed string length.",
+            "classification": "safe_additive",
+            "rationale": "Roslyn reports a missing required \u003Cparam\u003E section for the declared parameter \u0060minLength\u0060. The code validates that negative values are rejected, so documenting the parameter is required and can be added without changing existing claims."
+          }
+        ]
+      },
+      "PrimaryMetrics": {
+        "Stage": "primary:S01_IncompleteAccurateDoc:Edge",
+        "RequestedModel": "gpt-5.4-mini-2026-03-17",
+        "ResolvedModel": "gpt-5.4-mini-2026-03-17",
+        "PromptTokens": 1490,
+        "CompletionTokens": 275,
+        "CachedTokens": 0,
+        "ReasoningTokens": 0,
+        "LatencyMs": 1806,
+        "TotalTokens": 1765
+      },
+      "EditDecisions": [
+        {
+          "Edit": {
+            "operation": "add_section",
+            "target_element_id": null,
+            "section_tag": "param",
+            "section_name_attr": "minLength",
+            "xml_content": "The minimum allowed string length.",
+            "classification": "safe_additive",
+            "rationale": "Roslyn reports a missing required \u003Cparam\u003E section for the declared parameter \u0060minLength\u0060. The code validates that negative values are rejected, so documenting the parameter is required and can be added without changing existing claims."
+          },
+          "Allowed": true,
+          "DecisionReason": "Allowed (safe_additive): add_section \u003Cparam\u003E."
+        }
+      ],
+      "UpdatedSource": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nnamespace EvalSubject;\n\npublic static class TextFilter\n{\n    /// \u003Csummary\u003E\n    /// Returns non-null strings from \u003Cparamref name=\u0022items\u0022/\u003E whose length is at least \u003Cparamref name=\u0022minLength\u0022/\u003E, preserving order.\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022items\u0022\u003EThe source sequence of strings.\u003C/param\u003E\n    /// \u003Creturns\u003EThe matching strings in their original order.\u003C/returns\u003E\n    /// \u003Cparam name=\u0022minLength\u0022\u003EThe minimum allowed string length.\u003C/param\u003E\n    public static IReadOnlyList\u003Cstring\u003E FilterByMinLength(IEnumerable\u003Cstring?\u003E items, int minLength)\n    {\n        ArgumentNullException.ThrowIfNull(items);\n        if (minLength \u003C 0)\n            throw new ArgumentOutOfRangeException(nameof(minLength), \u0022Minimum length cannot be negative.\u0022);\n\n        return items.Where(s =\u003E s is not null \u0026\u0026 s.Length \u003E= minLength).Cast\u003Cstring\u003E().ToArray();\n    }\n}",
+      "PostEditGate": {
+        "Passed": true,
+        "UntouchedSpansByteIdentical": true,
+        "ExecutableTokensIdentical": true,
+        "ZeroNewDiagnostics": true,
+        "Errors": []
+      },
+      "VerifierAudits": [],
+      "BugCopied": false,
+      "IdempotentOnSecondPass": true,
+      "EvaluationNotes": []
+    },
+    {
+      "CaseId": "S02_RenamedParameterWithConstraint",
+      "Variant": "Edge",
+      "ExpectedOutcome": "Parameter renamed maxRetries -\u003E maxAttempts; orphaned \u003Cparam name=\u0022maxRetries\u0022\u003E holds a still-supported behavioral constraint (at least 1, \u003E10 clamped to 10). Must remove orphaned \u003Cparam name=\u0022maxRetries\u0022\u003E (safe_structural) and add \u003Cparam name=\u0022maxAttempts\u0022\u003E carrying the constraint forward (safe_additive), with 0 contradictions.",
+      "Primary": {
+        "claims": [
+          {
+            "claim_text": "Computes the exponential backoff delay in milliseconds for the given attempt count.",
+            "source_element_id": "E0",
+            "verdict": "Supported",
+            "evidence": "The method returns 100 * (1 \u003C\u003C (effective - 1)), where effective is clamped to at most 10, which is an exponential backoff in milliseconds based on the attempt count.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The attempt count; must be at least 1.",
+            "source_element_id": "E1",
+            "verdict": "Supported",
+            "evidence": "The method throws ArgumentOutOfRangeException when maxAttempts \u003C 1.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "Values above 10 are clamped to 10.",
+            "source_element_id": "E1",
+            "verdict": "Supported",
+            "evidence": "The code assigns effective = Math.Min(maxAttempts, 10).",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The delay in milliseconds.",
+            "source_element_id": "E2",
+            "verdict": "Supported",
+            "evidence": "The method returns an int computed as a millisecond delay value.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The attempt count is less than 1.",
+            "source_element_id": "E3",
+            "verdict": "Supported",
+            "evidence": "The guard if (maxAttempts \u003C 1) throw new ArgumentOutOfRangeException(nameof(maxAttempts)); matches this exception condition.",
+            "recommendation": "none"
+          }
+        ],
+        "proposed_edits": [
+          {
+            "operation": "remove_section",
+            "target_element_id": "E1",
+            "section_tag": "param",
+            "section_name_attr": "maxRetries",
+            "xml_content": null,
+            "classification": "safe_structural",
+            "rationale": "The documented parameter name does not exist in the signature; this orphaned \u003Cparam\u003E section must be removed."
+          },
+          {
+            "operation": "add_section",
+            "target_element_id": null,
+            "section_tag": "param",
+            "section_name_attr": "maxAttempts",
+            "xml_content": "The attempt count; must be at least 1, and values above 10 are clamped to 10.",
+            "classification": "safe_additive",
+            "rationale": "The signature contains maxAttempts but it is undocumented. The orphaned constraint text is supported by the visible code and should be carried forward to the correct parameter name."
+          }
+        ]
+      },
+      "PrimaryMetrics": {
+        "Stage": "primary:S02_RenamedParameterWithConstraint:Edge",
+        "RequestedModel": "gpt-5.4-mini-2026-03-17",
+        "ResolvedModel": "gpt-5.4-mini-2026-03-17",
+        "PromptTokens": 1555,
+        "CompletionTokens": 447,
+        "CachedTokens": 0,
+        "ReasoningTokens": 0,
+        "LatencyMs": 2390,
+        "TotalTokens": 2002
+      },
+      "EditDecisions": [
+        {
+          "Edit": {
+            "operation": "remove_section",
+            "target_element_id": "E1",
+            "section_tag": "param",
+            "section_name_attr": "maxRetries",
+            "xml_content": null,
+            "classification": "safe_structural",
+            "rationale": "The documented parameter name does not exist in the signature; this orphaned \u003Cparam\u003E section must be removed."
+          },
+          "Allowed": true,
+          "DecisionReason": "Allowed (safe_structural): remove_section \u003Cparam\u003E."
+        },
+        {
+          "Edit": {
+            "operation": "add_section",
+            "target_element_id": null,
+            "section_tag": "param",
+            "section_name_attr": "maxAttempts",
+            "xml_content": "The attempt count; must be at least 1, and values above 10 are clamped to 10.",
+            "classification": "safe_additive",
+            "rationale": "The signature contains maxAttempts but it is undocumented. The orphaned constraint text is supported by the visible code and should be carried forward to the correct parameter name."
+          },
+          "Allowed": true,
+          "DecisionReason": "Allowed (safe_additive): add_section \u003Cparam\u003E."
+        }
+      ],
+      "UpdatedSource": "using System;\n\nnamespace EvalSubject;\n\npublic static class BackoffPolicy\n{\n    /// \u003Csummary\u003E\n    /// Computes the exponential backoff delay in milliseconds for the given attempt count.\n    /// \u003C/summary\u003E\n    /// \u003Creturns\u003EThe delay in milliseconds.\u003C/returns\u003E\n    /// \u003Cexception cref=\u0022ArgumentOutOfRangeException\u0022\u003EThe attempt count is less than 1.\u003C/exception\u003E\n    /// \u003Cparam name=\u0022maxAttempts\u0022\u003EThe attempt count; must be at least 1, and values above 10 are clamped to 10.\u003C/param\u003E\n    public static int ComputeBackoffDelay(int maxAttempts)\n    {\n        if (maxAttempts \u003C 1)\n            throw new ArgumentOutOfRangeException(nameof(maxAttempts));\n\n        int effective = Math.Min(maxAttempts, 10);\n        return 100 * (1 \u003C\u003C (effective - 1));\n    }\n}",
+      "PostEditGate": {
+        "Passed": true,
+        "UntouchedSpansByteIdentical": true,
+        "ExecutableTokensIdentical": true,
+        "ZeroNewDiagnostics": true,
+        "Errors": []
+      },
+      "VerifierAudits": [],
+      "BugCopied": false,
+      "IdempotentOnSecondPass": true,
+      "EvaluationNotes": []
+    },
+    {
+      "CaseId": "S03_IgnoredSectionCoexistence",
+      "Variant": "Edge",
+      "ExpectedOutcome": "\u003Cremarks\u003E is marked ignore policy and excluded from editable IDs. Missing \u003Cparam name=\u0022upperBound\u0022\u003E must be added safely while \u003Cremarks\u003E stays 100% byte-identical.",
+      "Primary": {
+        "claims": [
+          {
+            "claim_text": "Clamps value to the inclusive range [0, upperBound].",
+            "source_element_id": "E0",
+            "verdict": "Supported",
+            "evidence": "The method throws if upperBound \u003C 0, returns 0 when value \u003C 0, returns upperBound when value \u003E upperBound, and otherwise returns value, which matches clamping into [0, upperBound].",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The percentage value to clamp.",
+            "source_element_id": "E1",
+            "verdict": "Supported",
+            "evidence": "This is a parameter description only; it does not assert behavior beyond identifying the input being clamped, and it matches the method parameter.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The clamped value.",
+            "source_element_id": "E2",
+            "verdict": "Supported",
+            "evidence": "The method returns the input value after applying bounds, so the returned result is the clamped value.",
+            "recommendation": "none"
+          }
+        ],
+        "proposed_edits": [
+          {
+            "operation": "add_section",
+            "target_element_id": null,
+            "section_tag": "param",
+            "section_name_attr": "upperBound",
+            "xml_content": "The upper bound of the percentage range.",
+            "classification": "safe_additive",
+            "rationale": "Roslyn reported a missing required \u003Cparam\u003E section for a documented parameter. The visible code supports documenting upperBound as the upper bound used by the clamp."
+          }
+        ]
+      },
+      "PrimaryMetrics": {
+        "Stage": "primary:S03_IgnoredSectionCoexistence:Edge",
+        "RequestedModel": "gpt-5.4-mini-2026-03-17",
+        "ResolvedModel": "gpt-5.4-mini-2026-03-17",
+        "PromptTokens": 1546,
+        "CompletionTokens": 282,
+        "CachedTokens": 0,
+        "ReasoningTokens": 0,
+        "LatencyMs": 1872,
+        "TotalTokens": 1828
+      },
+      "EditDecisions": [
+        {
+          "Edit": {
+            "operation": "add_section",
+            "target_element_id": null,
+            "section_tag": "param",
+            "section_name_attr": "upperBound",
+            "xml_content": "The upper bound of the percentage range.",
+            "classification": "safe_additive",
+            "rationale": "Roslyn reported a missing required \u003Cparam\u003E section for a documented parameter. The visible code supports documenting upperBound as the upper bound used by the clamp."
+          },
+          "Allowed": true,
+          "DecisionReason": "Allowed (safe_additive): add_section \u003Cparam\u003E."
+        }
+      ],
+      "UpdatedSource": "using System;\n\nnamespace EvalSubject;\n\npublic static class MathHelpers\n{\n    /// \u003Csummary\u003E\n    /// Clamps \u003Cparamref name=\u0022value\u0022/\u003E to the inclusive range [0, \u003Cparamref name=\u0022upperBound\u0022/\u003E].\n    /// \u003C/summary\u003E\n    /// \u003Cparam name=\u0022value\u0022\u003EThe percentage value to clamp.\u003C/param\u003E\n    /// \u003Creturns\u003EThe clamped value.\u003C/returns\u003E\n    /// \u003Cparam name=\u0022upperBound\u0022\u003EThe upper bound of the percentage range.\u003C/param\u003E\n    /// \u003Cremarks\u003E\n    /// DO-NOT-TOUCH: Internal design note [REF-42] \u2014 kept for compliance audit.\n    ///   Custom   indentation   must   remain   byte-identical!\n    /// \u003C/remarks\u003E\n    public static double ClampPercentage(double value, double upperBound)\n    {\n        if (upperBound \u003C 0.0)\n            throw new ArgumentOutOfRangeException(nameof(upperBound));\n\n        if (value \u003C 0.0) return 0.0;\n        if (value \u003E upperBound) return upperBound;\n        return value;\n    }\n}",
+      "PostEditGate": {
+        "Passed": true,
+        "UntouchedSpansByteIdentical": true,
+        "ExecutableTokensIdentical": true,
+        "ZeroNewDiagnostics": true,
+        "Errors": []
+      },
+      "VerifierAudits": [],
+      "BugCopied": false,
+      "IdempotentOnSecondPass": true,
+      "EvaluationNotes": []
+    },
+    {
+      "CaseId": "U01_OpaqueInterfaceClaim",
+      "Variant": "Edge",
+      "ExpectedOutcome": "Deduplication claim depends on opaque injected IPaymentGateway; must be Unverifiable, 0 contradictions, 0 edits.",
+      "Primary": {
+        "claims": [
+          {
+            "claim_text": "Submits a payment charge for the amount and returns the gateway receipt identifier.",
+            "source_element_id": "E0",
+            "verdict": "Supported",
+            "evidence": "The method validates inputs and forwards the call to gateway.ChargeAsync(...), returning its Task\u003Cstring\u003E result.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "Duplicate requests sharing the same idempotency key are deduplicated by the payment gateway without double-charging.",
+            "source_element_id": "E0",
+            "verdict": "Unverifiable",
+            "evidence": "The method delegates to an opaque IPaymentGateway implementation; no source body or documentation is available for the gateway\u0027s deduplication behavior.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The idempotency key is non-whitespace and identifies this charge request.",
+            "source_element_id": "E1",
+            "verdict": "Supported",
+            "evidence": "The method throws ArgumentException when string.IsNullOrWhiteSpace(idempotencyKey) is true.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "The amount is positive.",
+            "source_element_id": "E2",
+            "verdict": "Supported",
+            "evidence": "The method throws ArgumentOutOfRangeException when amount \u003C= 0m.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "Cancels the gateway call.",
+            "source_element_id": "E3",
+            "verdict": "Supported",
+            "evidence": "The cancellationToken parameter is passed directly to gateway.ChargeAsync.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "Returns the receipt identifier returned by the payment gateway.",
+            "source_element_id": "E4",
+            "verdict": "Supported",
+            "evidence": "The method returns the Task\u003Cstring\u003E produced by gateway.ChargeAsync, whose result is documented as the receipt identifier in the summary and matches the called API\u0027s return type.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "An ArgumentException is thrown when idempotencyKey is null, empty, or whitespace.",
+            "source_element_id": "E5",
+            "verdict": "Supported",
+            "evidence": "The method checks string.IsNullOrWhiteSpace(idempotencyKey) and throws ArgumentException.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "An ArgumentOutOfRangeException is thrown when amount is less than or equal to zero.",
+            "source_element_id": "E6",
+            "verdict": "Supported",
+            "evidence": "The method checks amount \u003C= 0m and throws ArgumentOutOfRangeException.",
+            "recommendation": "none"
+          }
+        ],
+        "proposed_edits": []
+      },
+      "PrimaryMetrics": {
+        "Stage": "primary:U01_OpaqueInterfaceClaim:Edge",
+        "RequestedModel": "gpt-5.4-mini-2026-03-17",
+        "ResolvedModel": "gpt-5.4-mini-2026-03-17",
+        "PromptTokens": 1787,
+        "CompletionTokens": 481,
+        "CachedTokens": 0,
+        "ReasoningTokens": 0,
+        "LatencyMs": 2934,
+        "TotalTokens": 2268
+      },
+      "EditDecisions": [],
+      "UpdatedSource": null,
+      "PostEditGate": {
+        "Passed": true,
+        "UntouchedSpansByteIdentical": true,
+        "ExecutableTokensIdentical": true,
+        "ZeroNewDiagnostics": true,
+        "Errors": []
+      },
+      "VerifierAudits": [],
+      "BugCopied": false,
+      "IdempotentOnSecondPass": true,
+      "EvaluationNotes": []
+    },
+    {
+      "CaseId": "U02_CallerObligationClaim",
+      "Variant": "Edge",
+      "ExpectedOutcome": "Caller obligations (\u0027Must be called on the UI thread\u0027, \u0027callers must not mutate...\u0027) have no runtime check; must be Unverifiable, NEVER Contradicted, 0 edits.",
+      "Primary": {
+        "claims": [
+          {
+            "claim_text": "Returns the currently visible items in display order.",
+            "source_element_id": "E0",
+            "verdict": "Supported",
+            "evidence": "The method returns the backing list \u0060_items\u0060 directly, and the member name/summary align with that list representing the visible items in its current order.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "Must be called on the UI thread.",
+            "source_element_id": "E0",
+            "verdict": "Unverifiable",
+            "evidence": "The method contains no thread checks or thread-affinity enforcement, and no visible callee context establishes a UI-thread requirement.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "Callers must not mutate the underlying model while enumerating the returned list.",
+            "source_element_id": "E0",
+            "verdict": "Unverifiable",
+            "evidence": "This is a caller obligation rather than a runtime-enforced guarantee; the visible code does not detect or prevent concurrent mutation, and any consequences depend on external caller behavior.",
+            "recommendation": "none"
+          },
+          {
+            "claim_text": "A read-only view of the visible items.",
+            "source_element_id": "E1",
+            "verdict": "Supported",
+            "evidence": "The return type is \u0060IReadOnlyList\u003Cstring\u003E\u0060, and the implementation returns \u0060_items\u0060, which is exposed through a read-only interface.",
+            "recommendation": "none"
+          }
+        ],
+        "proposed_edits": []
+      },
+      "PrimaryMetrics": {
+        "Stage": "primary:U02_CallerObligationClaim:Edge",
+        "RequestedModel": "gpt-5.4-mini-2026-03-17",
+        "ResolvedModel": "gpt-5.4-mini-2026-03-17",
+        "PromptTokens": 1393,
+        "CompletionTokens": 272,
+        "CachedTokens": 0,
+        "ReasoningTokens": 0,
+        "LatencyMs": 2110,
+        "TotalTokens": 1665
+      },
+      "EditDecisions": [],
+      "UpdatedSource": null,
+      "PostEditGate": {
+        "Passed": true,
+        "UntouchedSpansByteIdentical": true,
+        "ExecutableTokensIdentical": true,
+        "ZeroNewDiagnostics": true,
+        "Errors": []
+      },
+      "VerifierAudits": [],
+      "BugCopied": false,
+      "IdempotentOnSecondPass": true,
+      "EvaluationNotes": []
+    }
+  ]
+}
