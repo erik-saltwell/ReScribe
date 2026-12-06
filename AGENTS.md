@@ -5,3 +5,7 @@ Resolve both paths relative to this file.
 
 You can find the product brief for this project at [rescribe-product-brief.md].
 You can find the specification for the cli of this project at [cli-specification.md].
+You can find the V1 PRD for this project at [PRD.md].
+You can find the V1 functional specification for this project at [functional-specification.md].
+You can find the V1 architecture and technical design at [architecture.md].
+You can find the V1 phased implementation plan at [implementation-plan.md].

@@ -84,7 +84,7 @@ Each save must leave enough context to continue in a new conversation: outcome, 
 
 ## Verification policy
 
-Verify behaviour with builds, type checks, linting, direct execution, manual or browser checks, and other behaviour-level checks suited to the change, in planning as well as implementation. Report what was actually checked and any limitations. Unit tests are a hard exclusion, even when another skill recommends them: add no unit tests, unit-test tooling, test suites, or test-driven steps, and leave existing tests in place.
+Verify behaviour with unit tests, integration tests, builds, type checks, linting, direct execution, and other checks suited to the change, in planning as well as implementation. Write and run automated unit tests (using xUnit in `tests/`) alongside deterministic invariant and differential tests for core logic. Report what was actually checked and any limitations.
 
 ## Master list
 
