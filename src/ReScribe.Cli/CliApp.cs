@@ -23,12 +23,18 @@ public static class CliApp
         IChatClient? chatClientOverride = null,
         string? userHomeOverride = null,
         bool? isInteractiveStdout = null,
-        bool? isInteractiveStderr = null)
+        bool? isInteractiveStderr = null,
+        TextReader? stdinOverride = null)
     {
         var effectiveWorkingDir = Path.GetFullPath(workingDirectory ?? Directory.GetCurrentDirectory());
         var effectiveEnv = environmentReader ?? SystemEnvironmentReader.Instance;
         var interactiveOut = isInteractiveStdout ?? !Console.IsOutputRedirected;
         var interactiveErr = isInteractiveStderr ?? !Console.IsErrorRedirected;
+        ICredentialsStore credentialsStore = !string.IsNullOrWhiteSpace(userHomeOverride)
+            ? FileCredentialsStore.CreateDefault(userHomeOverride, effectiveEnv)
+            : ReferenceEquals(effectiveEnv, SystemEnvironmentReader.Instance)
+                ? FileCredentialsStore.CreateDefault(env: effectiveEnv)
+                : EmptyCredentialsStore.Instance;
 
         var root = new RootCommand("LLM-assisted C# XML documentation maintenance CLI.");
 
@@ -38,6 +44,7 @@ public static class CliApp
             includeUpdateOnlyOptions: false,
             effectiveWorkingDir,
             effectiveEnv,
+            credentialsStore,
             chatClientOverride,
             userHomeOverride,
             interactiveOut,
@@ -49,12 +56,14 @@ public static class CliApp
             includeUpdateOnlyOptions: true,
             effectiveWorkingDir,
             effectiveEnv,
+            credentialsStore,
             chatClientOverride,
             userHomeOverride,
             interactiveOut,
             interactiveErr));
 
         root.Subcommands.Add(CreateAcceptCommand(effectiveWorkingDir, effectiveEnv));
+        root.Subcommands.Add(CreateAuthCommand(effectiveEnv, credentialsStore, stdinOverride));
         root.Subcommands.Add(CreateCleanCommand(effectiveWorkingDir, effectiveEnv));
         root.Subcommands.Add(CreateStatsCommand(effectiveWorkingDir, effectiveEnv, interactiveOut));
         root.Subcommands.Add(CreateInstallSkillCommand(effectiveWorkingDir, userHomeOverride));
@@ -72,7 +81,8 @@ public static class CliApp
         IChatClient? chatClientOverride = null,
         string? userHomeOverride = null,
         bool? isInteractiveStdout = null,
-        bool? isInteractiveStderr = null)
+        bool? isInteractiveStderr = null,
+        TextReader? stdinOverride = null)
     {
         var outWriter = stdout ?? Console.Out;
         var errWriter = stderr ?? Console.Error;
@@ -83,7 +93,8 @@ public static class CliApp
             chatClientOverride,
             userHomeOverride,
             isInteractiveStdout,
-            isInteractiveStderr);
+            isInteractiveStderr,
+            stdinOverride);
 
         var parseResult = root.Parse(args);
 
@@ -112,6 +123,7 @@ public static class CliApp
         bool includeUpdateOnlyOptions,
         string workingDirectory,
         IEnvironmentReader environmentReader,
+        ICredentialsStore credentialsStore,
         IChatClient? chatClientOverride,
         string? userHomeOverride,
         bool interactiveOut,
@@ -141,7 +153,8 @@ public static class CliApp
                     workingDirectory,
                     bound.ConfigOverrides,
                     environmentReader,
-                    discoveryStartDir);
+                    discoveryStartDir,
+                    credentialsStore);
 
                 var outputFormat = resolver.ProjectConfig.OutputFormat.Value;
                 if (outputFormat == OutputFormat.Json)
@@ -245,7 +258,7 @@ public static class CliApp
                 var affirmationsStore = AffirmationsStore.Load(affirmationsPath);
 
                 var llmCfg = resolver.ProjectConfig.Llm;
-                var clientFactory = new ChatClientFactory(environmentReader);
+                var clientFactory = new ChatClientFactory(environmentReader, credentialsStore: credentialsStore);
                 var clientLock = new object();
 
                 IChatClient ResolveChatClient()
@@ -469,6 +482,213 @@ public static class CliApp
         });
 
         return command;
+    }
+
+    private static Command CreateAuthCommand(
+        IEnvironmentReader environmentReader,
+        ICredentialsStore credentialsStore,
+        TextReader? stdinOverride)
+    {
+        var auth = new Command("auth", "Manage ReScribe-isolated user API credentials.");
+
+        // rescribe auth set <provider>
+        var setCmd = new Command("set", "Store an API key for a provider in ReScribe's user credentials file.");
+        var setProviderArg = new Argument<string>("provider")
+        {
+            Description = "Provider name (openai, anthropic, gemini, azure-openai, openai-compatible)."
+        };
+        setCmd.Arguments.Add(setProviderArg);
+        setCmd.SetAction((parseResult, _) =>
+        {
+            var stdout = parseResult.InvocationConfiguration.Output;
+            var stderr = parseResult.InvocationConfiguration.Error;
+
+            try
+            {
+                var rawProv = parseResult.GetValue(setProviderArg) ?? string.Empty;
+                if (!ConfigParsingHelpers.TryParseProvider(rawProv, out var provider))
+                {
+                    throw new ConfigurationException(
+                        $"Unsupported provider '{rawProv}'. Valid providers: openai, anthropic, gemini, azure-openai, openai-compatible.");
+                }
+
+                var provName = ConfigParsingHelpers.FormatProvider(provider);
+                string? secret;
+                if (stdinOverride is not null)
+                {
+                    secret = stdinOverride.ReadLine();
+                }
+                else if (Console.IsInputRedirected)
+                {
+                    secret = Console.In.ReadLine();
+                }
+                else
+                {
+                    stderr.Write($"Enter API key for {provName}: ");
+                    stderr.Flush();
+                    secret = ReadSecretFromConsole();
+                    stderr.WriteLine();
+                }
+
+                if (string.IsNullOrWhiteSpace(secret))
+                {
+                    throw new ConfigurationException($"No API key provided for '{provName}'.");
+                }
+
+                credentialsStore.SetApiKey(provider, secret);
+                stdout.WriteLine($"Saved {provName} API key in {credentialsStore.FilePath}.");
+                return Task.FromResult(0);
+            }
+            catch (ConfigurationException ex)
+            {
+                stderr.WriteLine($"{ex.DiagnosticId}: {ex.FormatMessage()}");
+                return Task.FromResult(2);
+            }
+        });
+
+        // rescribe auth status
+        var statusCmd = new Command("status", "Display credential status for each provider without revealing keys.");
+        statusCmd.SetAction((parseResult, _) =>
+        {
+            var stdout = parseResult.InvocationConfiguration.Output;
+            var stderr = parseResult.InvocationConfiguration.Error;
+
+            try
+            {
+                stdout.WriteLine($"Credentials file: {credentialsStore.FilePath}");
+                LlmProviderKind[] allProviders =
+                [
+                    LlmProviderKind.OpenAi,
+                    LlmProviderKind.Anthropic,
+                    LlmProviderKind.Gemini,
+                    LlmProviderKind.AzureOpenAi,
+                    LlmProviderKind.OpenAiCompatible
+                ];
+
+                foreach (var provider in allProviders)
+                {
+                    var name = ConfigParsingHelpers.FormatProvider(provider);
+                    var defaultEnv = ConfigParsingHelpers.GetDefaultApiKeyEnv(provider);
+                    var hasEnv = !string.IsNullOrEmpty(defaultEnv) &&
+                                 !string.IsNullOrWhiteSpace(environmentReader.GetEnvironmentVariable(defaultEnv));
+                    var hasStored = credentialsStore.HasApiKey(provider);
+
+                    var status = (hasEnv, hasStored) switch
+                    {
+                        (true, true) => $"set [env:{defaultEnv}] (overrides stored credentials)",
+                        (true, false) => $"set [env:{defaultEnv}]",
+                        (false, true) => "set [credentials]",
+                        (false, false) => "not set"
+                    };
+
+                    stdout.WriteLine($"  {name,-20}{status}");
+                }
+
+                return Task.FromResult(0);
+            }
+            catch (ConfigurationException ex)
+            {
+                stderr.WriteLine($"{ex.DiagnosticId}: {ex.FormatMessage()}");
+                return Task.FromResult(2);
+            }
+        });
+
+        // rescribe auth clear [<provider>] [--all]
+        var clearCmd = new Command("clear", "Remove stored API key(s) from ReScribe's user credentials file.");
+        var clearProviderArg = new Argument<string?>("provider")
+        {
+            Description = "Provider name to remove.",
+            Arity = ArgumentArity.ZeroOrOne
+        };
+        var clearAllOpt = new Option<bool>("--all")
+        {
+            Description = "Remove all stored ReScribe API keys."
+        };
+        clearCmd.Arguments.Add(clearProviderArg);
+        clearCmd.Options.Add(clearAllOpt);
+        clearCmd.SetAction((parseResult, _) =>
+        {
+            var stdout = parseResult.InvocationConfiguration.Output;
+            var stderr = parseResult.InvocationConfiguration.Error;
+
+            try
+            {
+                var rawProv = parseResult.GetValue(clearProviderArg);
+                var clearAll = parseResult.GetValue(clearAllOpt);
+
+                if (clearAll && !string.IsNullOrWhiteSpace(rawProv))
+                {
+                    throw new ConfigurationException("Specify either a provider name or '--all', not both.");
+                }
+
+                if (!clearAll && string.IsNullOrWhiteSpace(rawProv))
+                {
+                    throw new ConfigurationException("Specify a provider name or '--all'. Usage: rescribe auth clear <provider> | --all");
+                }
+
+                if (clearAll)
+                {
+                    var removed = credentialsStore.ClearAll();
+                    stdout.WriteLine(removed > 0
+                        ? $"Removed {removed} stored credential(s)."
+                        : "No stored credentials found.");
+                    return Task.FromResult(0);
+                }
+
+                if (!ConfigParsingHelpers.TryParseProvider(rawProv!, out var provider))
+                {
+                    throw new ConfigurationException(
+                        $"Unsupported provider '{rawProv}'. Valid providers: openai, anthropic, gemini, azure-openai, openai-compatible.");
+                }
+
+                var provName = ConfigParsingHelpers.FormatProvider(provider);
+                var existed = credentialsStore.ClearApiKey(provider);
+                stdout.WriteLine(existed
+                    ? $"Removed stored {provName} API key."
+                    : $"No stored API key found for {provName}.");
+                return Task.FromResult(0);
+            }
+            catch (ConfigurationException ex)
+            {
+                stderr.WriteLine($"{ex.DiagnosticId}: {ex.FormatMessage()}");
+                return Task.FromResult(2);
+            }
+        });
+
+        auth.Subcommands.Add(setCmd);
+        auth.Subcommands.Add(statusCmd);
+        auth.Subcommands.Add(clearCmd);
+        return auth;
+    }
+
+    private static string ReadSecretFromConsole()
+    {
+        var chars = new List<char>(64);
+        while (true)
+        {
+            var key = Console.ReadKey(intercept: true);
+            if (key.Key == ConsoleKey.Enter)
+            {
+                break;
+            }
+
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (chars.Count > 0)
+                {
+                    chars.RemoveAt(chars.Count - 1);
+                }
+
+                continue;
+            }
+
+            if (!char.IsControl(key.KeyChar))
+            {
+                chars.Add(key.KeyChar);
+            }
+        }
+
+        return new string(chars.ToArray());
     }
 
     private static Command CreateCleanCommand(string workingDirectory, IEnvironmentReader environmentReader)

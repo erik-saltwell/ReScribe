@@ -129,7 +129,6 @@ public sealed class AnthropicChatClient : IChatClient
         {
             ["model"] = model,
             ["max_tokens"] = 4096,
-            ["temperature"] = 0.0,
             ["messages"] = conversation
         };
 
@@ -148,6 +147,17 @@ public sealed class AnthropicChatClient : IChatClient
                     ["schema"] = JsonNode.Parse(schemaElem.GetRawText())
                 }
             };
+        }
+        else if (!includeOutputConfig && jsonFormat?.Schema is { } fallbackSchema)
+        {
+            // When falling back without native constrained decoding, append the exact JSON schema
+            // so the model knows every required property name and type.
+            systemBlocks.Add(new JsonObject
+            {
+                ["type"] = "text",
+                ["text"] = $"Return ONLY a single raw JSON object strictly conforming to this JSON Schema (exact property names, no markdown fences):\n{fallbackSchema.GetRawText()}"
+            });
+            payload["system"] = systemBlocks;
         }
 
         using var req = new HttpRequestMessage(HttpMethod.Post, _messagesUrl)

@@ -12,14 +12,20 @@ namespace ReScribe.Core.Llm;
 public sealed class ChatClientFactory
 {
     private readonly IEnvironmentReader _environmentReader;
+    private readonly ICredentialsStore _credentialsStore;
     private readonly HttpClient? _sharedHttpClient;
 
     public ChatClientFactory(
         IEnvironmentReader? environmentReader = null,
-        HttpClient? sharedHttpClient = null)
+        HttpClient? sharedHttpClient = null,
+        ICredentialsStore? credentialsStore = null)
     {
         _environmentReader = environmentReader ?? SystemEnvironmentReader.Instance;
         _sharedHttpClient = sharedHttpClient;
+        _credentialsStore = credentialsStore ??
+                            (ReferenceEquals(_environmentReader, SystemEnvironmentReader.Instance)
+                                ? FileCredentialsStore.CreateDefault(env: _environmentReader)
+                                : EmptyCredentialsStore.Instance);
     }
 
     public IChatClient Create(ConfigResolver configResolver)
@@ -55,13 +61,19 @@ public sealed class ChatClientFactory
             ? _environmentReader.GetEnvironmentVariable(apiKeyEnv)
             : null;
 
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            apiKey = _credentialsStore.TryGetApiKey(provider);
+        }
+
         var requiresKey = provider != LlmProviderKind.OpenAiCompatible ||
                           llmConfig.ApiKeyEnv.Origin.Layer != ConfigLayer.Default;
 
         if (requiresKey && string.IsNullOrWhiteSpace(apiKey))
         {
+            var provName = ConfigParsingHelpers.FormatProvider(provider);
             throw new ConfigurationException(
-                $"Environment variable '{apiKeyEnv}' is not set for provider '{ConfigParsingHelpers.FormatProvider(provider)}'.");
+                $"No API key found for provider '{provName}'. Run 'rescribe auth set {provName}' or set environment variable '{apiKeyEnv}'.");
         }
 
         return provider switch

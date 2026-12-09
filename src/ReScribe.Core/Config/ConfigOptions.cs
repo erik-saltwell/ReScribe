@@ -63,7 +63,9 @@ public sealed record ResolvedLlmConfig(
     bool ApiKeyPresent,
     ResolvedValue<int> Concurrency,
     ResolvedValue<int> MaxRetries,
-    ResolvedValue<int> TimeoutSeconds)
+    ResolvedValue<int> TimeoutSeconds,
+    ApiKeySource ApiKeySource = ApiKeySource.None,
+    string? CredentialsFilePath = null)
 {
     public LlmConfig ToLlmConfig() => new(
         Provider.Value,

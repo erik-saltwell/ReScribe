@@ -41,7 +41,7 @@ public sealed record AnalyzeDocResponse(
 /// </summary>
 public static class ResponseSchemas
 {
-    public const string CurrentSchemaVersion = "schema-v1";
+    public const string CurrentSchemaVersion = "schema-v2";
 
     public static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -105,8 +105,15 @@ public static class ResponseSchemas
                   },
                   "observed_behavior": { "type": ["string", "null"] },
                   "recommendation": {
-                    "type": ["string", "null"],
-                    "enum": ["likely_intentional_change", "likely_defect", "uncertain", null]
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["likely_intentional_change", "likely_defect", "uncertain"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }

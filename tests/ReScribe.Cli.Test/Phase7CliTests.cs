@@ -491,6 +491,93 @@ public sealed class Phase7CliTests
         }
     }
 
+    [Fact]
+    public async Task AuthCommand_SetStatusClear_AndShowSettingsRedactsStoredSecret()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"rescribe-p7-auth-{Guid.NewGuid():N}");
+        var fakeHome = Path.Combine(Path.GetTempPath(), $"rescribe-p7-authhome-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(fakeHome);
+
+        try
+        {
+            const string secret = "sk-ant-super-secret-value-99999";
+            var emptyEnv = new StubEnv();
+
+            // 1. `rescribe auth set anthropic` via stdin stores key cleanly without printing it
+            var setOut = new StringWriter();
+            var setExit = await CliApp.RunAsync(
+                ["auth", "set", "anthropic"],
+                setOut, new StringWriter(),
+                workingDirectory: root,
+                environmentReader: emptyEnv,
+                userHomeOverride: fakeHome,
+                stdinOverride: new StringReader(secret + "\n"));
+            Assert.Equal(0, setExit);
+            Assert.Contains("Saved anthropic API key", setOut.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(secret, setOut.ToString(), StringComparison.Ordinal);
+
+            // 2. `rescribe auth status` reports `set [credentials]` and never leaks key
+            var statusOut = new StringWriter();
+            var statusExit = await CliApp.RunAsync(
+                ["auth", "status"],
+                statusOut, new StringWriter(),
+                workingDirectory: root,
+                environmentReader: emptyEnv,
+                userHomeOverride: fakeHome);
+            Assert.Equal(0, statusExit);
+            Assert.Contains("anthropic", statusOut.ToString(), StringComparison.Ordinal);
+            Assert.Contains("set [credentials]", statusOut.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(secret, statusOut.ToString(), StringComparison.Ordinal);
+
+            // 3. `--show-settings` shows stored credentials (set) and never leaks secret
+            File.WriteAllText(Path.Combine(root, "rescribe.toml"), """
+                [llm]
+                provider = "anthropic"
+                model = "claude-haiku-4-5"
+                """);
+            File.WriteAllText(Path.Combine(root, "Sample.cs"), "public class Sample {}");
+
+            var settingsOut = new StringWriter();
+            var settingsExit = await CliApp.RunAsync(
+                ["check", "Sample.cs", "--show-settings"],
+                settingsOut, new StringWriter(),
+                workingDirectory: root,
+                environmentReader: emptyEnv,
+                userHomeOverride: fakeHome);
+            Assert.Equal(0, settingsExit);
+            Assert.Contains("stored credentials (set)", settingsOut.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(secret, settingsOut.ToString(), StringComparison.Ordinal);
+
+            // 4. `rescribe auth clear anthropic` removes stored key
+            var clearOut = new StringWriter();
+            var clearExit = await CliApp.RunAsync(
+                ["auth", "clear", "anthropic"],
+                clearOut, new StringWriter(),
+                workingDirectory: root,
+                environmentReader: emptyEnv,
+                userHomeOverride: fakeHome);
+            Assert.Equal(0, clearExit);
+            Assert.Contains("Removed stored anthropic API key", clearOut.ToString(), StringComparison.Ordinal);
+
+            // 5. Conflict error if both provider and --all are passed
+            var badErr = new StringWriter();
+            var badExit = await CliApp.RunAsync(
+                ["auth", "clear", "anthropic", "--all"],
+                new StringWriter(), badErr,
+                workingDirectory: root,
+                environmentReader: emptyEnv,
+                userHomeOverride: fakeHome);
+            Assert.Equal(2, badExit);
+            Assert.Contains("RS9001", badErr.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            TryDelete(root);
+            TryDelete(fakeHome);
+        }
+    }
+
     private static void TryDelete(string path)
     {
         if (Directory.Exists(path))

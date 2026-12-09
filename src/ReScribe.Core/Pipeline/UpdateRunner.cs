@@ -8,6 +8,7 @@ using ReScribe.Core.Canonicalization;
 using ReScribe.Core.Config;
 using ReScribe.Core.Context;
 using ReScribe.Core.Editing;
+using ReScribe.Core.Llm;
 using ReScribe.Core.Models;
 using ReScribe.Core.Roslyn;
 using ReScribe.Core.Workspace;
@@ -104,8 +105,8 @@ public sealed class UpdateRunner
 
         var opts = options ?? new UpdateRunOptions();
         var cacheInputs = opts.CacheInputs ?? new CacheKeyInputs(
-            "prompt-v1",
-            "schema-v1",
+            PromptCatalog.CurrentPromptVersion,
+            ResponseSchemas.CurrentSchemaVersion,
             HashBuilder.CurrentExtractorVersion,
             "deterministic");
 

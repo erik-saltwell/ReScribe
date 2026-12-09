@@ -212,6 +212,7 @@ public sealed class LlmLayerTests
         Assert.True(antHandler.Recorded[0].Request.Headers.TryGetValues("x-api-key", out var antKeys));
         Assert.Equal("ant-secret", Assert.Single(antKeys));
         Assert.Contains("\"ephemeral\"", antHandler.Recorded[0].Body);
+        Assert.DoesNotContain("\"temperature\"", antHandler.Recorded[0].Body);
         Assert.Equal(10, antResp.Usage?.InputTokenCount);
 
         // 3. Gemini adapter: verifies x-goog-api-key header (NEVER in query string!) and 429 Retry-After parsing.
@@ -244,5 +245,73 @@ public sealed class LlmLayerTests
         Assert.DoesNotContain("gem-secret", gemHandler.Recorded[0].Request.RequestUri!.ToString());
         Assert.True(gemHandler.Recorded[0].Request.Headers.TryGetValues("x-goog-api-key", out var gemKeys));
         Assert.Equal("gem-secret", Assert.Single(gemKeys));
+    }
+
+    [Fact]
+    public async Task SchemaCompatibility_AndNullFieldDefense_PreventAnthropicFallbackCrash()
+    {
+        // 1. AnalyzeDocSchema uses `anyOf` (never combining `type: ["string", "null"]` with `enum`, which Anthropic rejects).
+        var recProp = ResponseSchemas.AnalyzeDocSchemaElement
+            .GetProperty("properties")
+            .GetProperty("claims")
+            .GetProperty("items")
+            .GetProperty("properties")
+            .GetProperty("recommendation");
+        Assert.True(recProp.TryGetProperty("anyOf", out _));
+        Assert.False(recProp.TryGetProperty("type", out _));
+
+        // 2. Anthropic fallback appends exact JSON Schema to system blocks when native output_config returns 400.
+        var antFallbackHandler = new MockHttpMessageHandler((_, idx) =>
+        {
+            if (idx == 1)
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent("""{"error":{"message":"output_config unsupported"}}""")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    {"model":"claude-haiku-4-5","stop_reason":"end_turn","content":[{"type":"text","text":"{\"claims\":[],\"proposed_edits\":[]}"}]}
+                    """, Encoding.UTF8, "application/json")
+            };
+        });
+        using var antFallbackHttp = new HttpClient(antFallbackHandler);
+        using var antFallbackClient = new AnthropicChatClient("claude-haiku-4-5", null, "ant-key", TimeSpan.FromSeconds(10), antFallbackHttp);
+        _ = await antFallbackClient.GetResponseAsync(
+            [new ChatMessage(ChatRole.System, "sys"), new ChatMessage(ChatRole.User, "usr")],
+            new ChatOptions { ResponseFormat = ResponseSchemas.AnalyzeDocResponseFormat });
+
+        Assert.Equal(2, antFallbackHandler.Recorded.Count);
+        Assert.Contains("\"output_config\"", antFallbackHandler.Recorded[0].Body);
+        Assert.DoesNotContain("\"output_config\"", antFallbackHandler.Recorded[1].Body);
+        Assert.Contains("claim_text", antFallbackHandler.Recorded[1].Body);
+        Assert.Contains("proposed_edits", antFallbackHandler.Recorded[1].Body);
+
+        // 3. StructuredOutputInvoker rejects missing required item fields (e.g. missing `claim_text` or `tag`)
+        //    and retries with schema feedback instead of leaking null keys into Layer1XmlValidator / EditGuard.
+        var fake = new ScriptedChatClient((call, _) => call == 1
+            ? new ChatResponse(new ChatMessage(
+                ChatRole.Assistant,
+                """{"claims":[{"element_id":"E0","claim":"wrong key name","evidence":"ok","judgment":"Supported"}],"proposed_edits":[{"action":"add_section","section":"param","name":"x","content":"desc","classification":"safe_additive","reason":"missing"}]}"""))
+            : new ChatResponse(new ChatMessage(
+                ChatRole.Assistant,
+                """{"claims":[{"element_id":"E0","claim_text":"Valid claim","evidence":"ok","judgment":"Supported","observed_behavior":null,"recommendation":null}],"proposed_edits":[]}""")));
+
+        var invoker = new StructuredOutputInvoker((_, _) => Task.CompletedTask);
+        var result = await invoker.InvokeAsync<AnalyzeDocResponse>(
+            fake,
+            [new ChatMessage(ChatRole.User, "analyze")],
+            ResponseSchemas.AnalyzeDocResponseFormat);
+
+        Assert.Equal(2, result.Attempts);
+        Assert.Single(result.Value.Claims);
+        Assert.Equal("Valid claim", result.Value.Claims[0].ClaimText);
+
+        // 4. DocSectionMatrix.TryParseSelector handles null cleanly without throwing ArgumentNullException("key").
+        Assert.False(DocSectionMatrix.TryParseSelector(null, out _));
+        Assert.False(DocSectionMatrix.TryParseSelector("", out _));
     }
 }

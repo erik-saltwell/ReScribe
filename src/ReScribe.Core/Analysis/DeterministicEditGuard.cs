@@ -42,7 +42,8 @@ public sealed class DeterministicEditGuard
             StringComparer.OrdinalIgnoreCase);
 
         var contradictedElementIds = analysis.Claims
-            .Where(c => string.Equals(c.Judgment, "Contradicted", StringComparison.OrdinalIgnoreCase))
+            .Where(c => string.Equals(c.Judgment, "Contradicted", StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(c.ElementId))
             .Select(c => c.ElementId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -99,12 +100,18 @@ public sealed class DeterministicEditGuard
                 continue;
             }
 
-            if (!isCheckOnly && allowUnsafe && resolvedContradictedIds.Contains(claim.ElementId))
+            if (!isCheckOnly && allowUnsafe &&
+                !string.IsNullOrWhiteSpace(claim.ElementId) &&
+                resolvedContradictedIds.Contains(claim.ElementId))
             {
                 continue;
             }
 
-            managedById.TryGetValue(claim.ElementId, out var managedEl);
+            ManagedDocElement? managedEl = null;
+            if (!string.IsNullOrWhiteSpace(claim.ElementId))
+            {
+                managedById.TryGetValue(claim.ElementId, out managedEl);
+            }
             var sectionName = managedEl is not null
                 ? DocSectionMatrix.ToSelectorName(managedEl.Section)
                 : null;

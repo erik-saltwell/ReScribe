@@ -61,11 +61,28 @@ public static class InspectionRenderer
             WriteKeyValue(output, "  endpoint:", project.Llm.Endpoint.Value.ToString(), project.Llm.Endpoint.Origin.Format());
         }
 
-        // Never emit actual credential values; only show the env var name and presence status.
-        var apiKeyText = string.IsNullOrEmpty(project.Llm.ApiKeyEnv.Value)
-            ? "(none)"
-            : $"{project.Llm.ApiKeyEnv.Value} ({(project.Llm.ApiKeyPresent ? "set" : "not set")})";
-        WriteKeyValue(output, "  api_key_env:", apiKeyText, project.Llm.ApiKeyEnv.Origin.Format());
+        // Never emit actual credential values; only show the source and presence status.
+        string apiKeyText;
+        string apiKeyOrigin;
+        if (project.Llm.ApiKeySource == ApiKeySource.CredentialsFile)
+        {
+            apiKeyText = "stored credentials (set)";
+            apiKeyOrigin = project.Llm.CredentialsFilePath is not null
+                ? $"[{project.Llm.CredentialsFilePath}]"
+                : "[credentials]";
+        }
+        else if (string.IsNullOrEmpty(project.Llm.ApiKeyEnv.Value))
+        {
+            apiKeyText = "(none)";
+            apiKeyOrigin = project.Llm.ApiKeyEnv.Origin.Format();
+        }
+        else
+        {
+            apiKeyText = $"{project.Llm.ApiKeyEnv.Value} ({(project.Llm.ApiKeyPresent ? "set" : "not set")})";
+            apiKeyOrigin = project.Llm.ApiKeyEnv.Origin.Format();
+        }
+
+        WriteKeyValue(output, "  api_key:", apiKeyText, apiKeyOrigin);
 
         WriteKeyValue(output, "  concurrency:", project.Llm.Concurrency.Value.ToString(), project.Llm.Concurrency.Origin.Format());
         WriteKeyValue(output, "  max_retries:", project.Llm.MaxRetries.Value.ToString(), project.Llm.MaxRetries.Origin.Format());

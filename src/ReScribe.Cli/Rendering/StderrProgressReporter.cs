@@ -12,7 +12,7 @@ public sealed class StderrProgressReporter : IProgressReporter
     private readonly bool _enabled;
     private readonly bool _verbose;
     private readonly object _lock = new();
-    private bool _wroteInlineLine;
+    private int _lastInlineLength;
 
     public StderrProgressReporter(
         TextWriter stderr,
@@ -42,8 +42,7 @@ public sealed class StderrProgressReporter : IProgressReporter
                 return;
             }
 
-            _stderr.Write($"\r{message,-72}");
-            _wroteInlineLine = true;
+            WriteInlineLocked(message);
         }
     }
 
@@ -71,8 +70,7 @@ public sealed class StderrProgressReporter : IProgressReporter
                 status = status[..69] + "...";
             }
 
-            _stderr.Write($"\r{status,-72}");
-            _wroteInlineLine = true;
+            WriteInlineLocked(status);
         }
     }
 
@@ -84,15 +82,24 @@ public sealed class StderrProgressReporter : IProgressReporter
         }
     }
 
+    private void WriteInlineLocked(string text)
+    {
+        var pad = Math.Max(0, _lastInlineLength - text.Length);
+        _stderr.Write($"\r{text}{(pad > 0 ? new string(' ', pad) : string.Empty)}");
+        _stderr.Flush();
+        _lastInlineLength = text.Length;
+    }
+
     private void ClearInlineLineLocked()
     {
-        if (!_wroteInlineLine)
+        if (_lastInlineLength == 0)
         {
             return;
         }
 
-        _stderr.Write("\r" + new string(' ', 72) + "\r");
-        _wroteInlineLine = false;
+        _stderr.Write("\r" + new string(' ', _lastInlineLength) + "\r");
+        _stderr.Flush();
+        _lastInlineLength = 0;
     }
 
     private static string ShortenMemberName(string docId)

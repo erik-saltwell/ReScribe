@@ -115,9 +115,12 @@ public sealed class StructuredOutputInvoker
 
             // Feed exact JSON/schema error back to the model for a correction turn.
             conversation.Add(new ChatMessage(ChatRole.Assistant, rawText));
+            var schemaHint = responseFormat.Schema is { } schemaElem
+                ? $"\nExpected JSON Schema:\n{schemaElem.GetRawText()}"
+                : string.Empty;
             conversation.Add(new ChatMessage(
                 ChatRole.User,
-                $"Your previous response was not valid JSON matching schema '{responseFormat.SchemaName}': {parseError}. Return ONLY the raw valid JSON object with no markdown fences or extra text."));
+                $"Your previous response was not valid JSON matching schema '{responseFormat.SchemaName}': {parseError}. Return ONLY the raw valid JSON object with exact property names and no markdown fences or extra text.{schemaHint}"));
         }
 
         throw new LlmFailureException("Unreachable structured output invocation state.", isTransient: false);
@@ -289,19 +292,129 @@ public sealed class StructuredOutputInvoker
                 return false;
             }
 
-            // Basic required-collection sanity checks for our two V1 DTOs.
-            if (result is GenerateDocResponse gen && gen.Sections is null)
+            // Required-field sanity checks for our two V1 DTOs so non-strict/fallback providers
+            // trigger schema-correction retries instead of leaking null fields downstream.
+            if (result is GenerateDocResponse gen)
             {
-                result = null;
-                error = "Missing required 'sections' array.";
-                return false;
+                if (gen.Sections is null)
+                {
+                    result = null;
+                    error = "Missing required 'sections' array.";
+                    return false;
+                }
+
+                for (var i = 0; i < gen.Sections.Count; i++)
+                {
+                    var sec = gen.Sections[i];
+                    if (sec is null)
+                    {
+                        result = null;
+                        error = $"sections[{i}] was null.";
+                        return false;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(sec.Tag))
+                    {
+                        result = null;
+                        error = $"sections[{i}] is missing required string property 'tag'.";
+                        return false;
+                    }
+
+                    if (sec.Content is null)
+                    {
+                        result = null;
+                        error = $"sections[{i}] is missing required string property 'content'.";
+                        return false;
+                    }
+                }
             }
 
-            if (result is AnalyzeDocResponse ana && (ana.Claims is null || ana.ProposedEdits is null))
+            if (result is AnalyzeDocResponse ana)
             {
-                result = null;
-                error = "Missing required 'claims' or 'proposed_edits' array.";
-                return false;
+                if (ana.Claims is null || ana.ProposedEdits is null)
+                {
+                    result = null;
+                    error = "Missing required 'claims' or 'proposed_edits' array.";
+                    return false;
+                }
+
+                for (var i = 0; i < ana.Claims.Count; i++)
+                {
+                    var claim = ana.Claims[i];
+                    if (claim is null)
+                    {
+                        result = null;
+                        error = $"claims[{i}] was null.";
+                        return false;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(claim.ElementId))
+                    {
+                        result = null;
+                        error = $"claims[{i}] is missing required string property 'element_id'.";
+                        return false;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(claim.ClaimText))
+                    {
+                        result = null;
+                        error = $"claims[{i}] is missing required string property 'claim_text'.";
+                        return false;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(claim.Judgment))
+                    {
+                        result = null;
+                        error = $"claims[{i}] is missing required string property 'judgment'.";
+                        return false;
+                    }
+
+                    if (claim.Evidence is null)
+                    {
+                        result = null;
+                        error = $"claims[{i}] is missing required string property 'evidence'.";
+                        return false;
+                    }
+                }
+
+                for (var i = 0; i < ana.ProposedEdits.Count; i++)
+                {
+                    var edit = ana.ProposedEdits[i];
+                    if (edit is null)
+                    {
+                        result = null;
+                        error = $"proposed_edits[{i}] was null.";
+                        return false;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(edit.Action))
+                    {
+                        result = null;
+                        error = $"proposed_edits[{i}] is missing required string property 'action'.";
+                        return false;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(edit.Tag))
+                    {
+                        result = null;
+                        error = $"proposed_edits[{i}] is missing required string property 'tag'.";
+                        return false;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(edit.Classification))
+                    {
+                        result = null;
+                        error = $"proposed_edits[{i}] is missing required string property 'classification'.";
+                        return false;
+                    }
+
+                    if (edit.Reason is null)
+                    {
+                        result = null;
+                        error = $"proposed_edits[{i}] is missing required string property 'reason'.";
+                        return false;
+                    }
+                }
             }
 
             error = null;

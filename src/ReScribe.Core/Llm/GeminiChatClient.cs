@@ -128,6 +128,13 @@ public sealed class GeminiChatClient : IChatClient
             {
                 genConfig["responseJsonSchema"] = JsonNode.Parse(schemaElem.GetRawText());
             }
+            else if (!includeJsonSchema && jsonFormat.Schema is { } fallbackSchema)
+            {
+                systemParts.Add(new JsonObject
+                {
+                    ["text"] = $"Return ONLY a single raw JSON object strictly conforming to this JSON Schema (exact property names, no markdown fences):\n{fallbackSchema.GetRawText()}"
+                });
+            }
         }
 
         var payload = new JsonObject

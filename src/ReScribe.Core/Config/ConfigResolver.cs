@@ -43,12 +43,17 @@ public sealed class ConfigResolver
         string workingDirectory,
         CliConfigOverrides? cliOverrides = null,
         IEnvironmentReader? environmentReader = null,
-        string? discoveryStartDirectory = null)
+        string? discoveryStartDirectory = null,
+        ICredentialsStore? credentialsStore = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workingDirectory);
 
         var cli = cliOverrides ?? CliConfigOverrides.Empty;
         var env = environmentReader ?? SystemEnvironmentReader.Instance;
+        var creds = credentialsStore ??
+                    (ReferenceEquals(env, SystemEnvironmentReader.Instance)
+                        ? FileCredentialsStore.CreateDefault(env: env)
+                        : EmptyCredentialsStore.Instance);
         var fullWorkingDir = Path.GetFullPath(workingDirectory);
         var startDir = string.IsNullOrWhiteSpace(discoveryStartDirectory)
             ? fullWorkingDir
@@ -92,7 +97,7 @@ public sealed class ConfigResolver
             : toml?.OutputFormat ?? new ResolvedValue<OutputFormat>(OutputFormat.Concise, ConfigOrigin.Default);
 
         var cacheDir = ResolveCacheDir(cli.CacheDir, toml, fullWorkingDir, workspaceRoot);
-        var llm = ResolveLlmConfig(cli, toml, env);
+        var llm = ResolveLlmConfig(cli, toml, env, creds);
 
         var excludes = new List<ResolvedValue<string>>();
         if (toml is not null)
@@ -221,10 +226,11 @@ public sealed class ConfigResolver
         var requiresApiKey = provider != LlmProviderKind.OpenAiCompatible ||
                              llm.ApiKeyEnv.Origin.Layer != ConfigLayer.Default;
 
-        if (requiresApiKey && !string.IsNullOrEmpty(llm.ApiKeyEnv.Value) && !llm.ApiKeyPresent)
+        if (requiresApiKey && !llm.ApiKeyPresent)
         {
+            var provName = ConfigParsingHelpers.FormatProvider(provider);
             throw new ConfigurationException(
-                $"Environment variable '{llm.ApiKeyEnv.Value}' is not set for provider '{ConfigParsingHelpers.FormatProvider(provider)}'.");
+                $"No API key found for provider '{provName}'. Run 'rescribe auth set {provName}' or set environment variable '{llm.ApiKeyEnv.Value}'.");
         }
     }
 
@@ -389,7 +395,8 @@ public sealed class ConfigResolver
     private static ResolvedLlmConfig ResolveLlmConfig(
         CliConfigOverrides cli,
         TomlConfigDocument? toml,
-        IEnvironmentReader env)
+        IEnvironmentReader env,
+        ICredentialsStore creds)
     {
         var provider = cli.Provider is not null
             ? new ResolvedValue<LlmProviderKind?>(cli.Provider.Value, ConfigOrigin.Cli)
@@ -427,8 +434,20 @@ public sealed class ConfigResolver
             apiKeyEnv = new ResolvedValue<string?>(defaultVar, ConfigOrigin.Default);
         }
 
-        var apiKeyPresent = !string.IsNullOrEmpty(apiKeyEnv.Value) &&
-                            !string.IsNullOrEmpty(env.GetEnvironmentVariable(apiKeyEnv.Value));
+        var hasEnvKey = !string.IsNullOrEmpty(apiKeyEnv.Value) &&
+                        !string.IsNullOrWhiteSpace(env.GetEnvironmentVariable(apiKeyEnv.Value));
+        var hasStoredKey = !hasEnvKey &&
+                           provider.Value is { } provKind &&
+                           creds.HasApiKey(provKind);
+
+        var apiKeySource = hasEnvKey
+            ? ApiKeySource.Environment
+            : hasStoredKey
+                ? ApiKeySource.CredentialsFile
+                : ApiKeySource.None;
+
+        var apiKeyPresent = apiKeySource != ApiKeySource.None;
+        var credsPath = apiKeySource == ApiKeySource.CredentialsFile ? creds.FilePath : null;
 
         var concurrency = toml?.Llm.Concurrency ?? new ResolvedValue<int>(DefaultConcurrency, ConfigOrigin.Default);
         var maxRetries = toml?.Llm.MaxRetries ?? new ResolvedValue<int>(DefaultMaxRetries, ConfigOrigin.Default);
@@ -442,6 +461,8 @@ public sealed class ConfigResolver
             ApiKeyPresent: apiKeyPresent,
             Concurrency: concurrency,
             MaxRetries: maxRetries,
-            TimeoutSeconds: timeoutSeconds);
+            TimeoutSeconds: timeoutSeconds,
+            ApiKeySource: apiKeySource,
+            CredentialsFilePath: credsPath);
     }
 }

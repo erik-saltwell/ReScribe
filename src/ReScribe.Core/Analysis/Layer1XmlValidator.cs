@@ -248,12 +248,18 @@ public sealed class Layer1XmlValidator
 
         foreach (var claim in response.Claims)
         {
+            if (string.IsNullOrWhiteSpace(claim.ClaimText))
+            {
+                errors.Add("Claim is missing non-empty 'claim_text'.");
+            }
+
             if (claim.Judgment is not ("Supported" or "Contradicted" or "Unverifiable"))
             {
                 errors.Add($"Invalid claim judgment '{claim.Judgment}'. Expected Supported, Contradicted, or Unverifiable.");
             }
 
-            if (managedIds.Count > 0 && !managedIds.Contains(claim.ElementId))
+            if (managedIds.Count > 0 &&
+                (string.IsNullOrWhiteSpace(claim.ElementId) || !managedIds.Contains(claim.ElementId)))
             {
                 errors.Add($"Claim references unknown or unmanaged element_id '{claim.ElementId}'.");
             }

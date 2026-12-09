@@ -141,6 +141,14 @@ public sealed class OpenAiCompatibleChatClient : IChatClient
             else
             {
                 payload["response_format"] = new JsonObject { ["type"] = "json_object" };
+                if (jsonFormat.Schema is { } fallbackSchema)
+                {
+                    msgArray.Insert(0, new JsonObject
+                    {
+                        ["role"] = "system",
+                        ["content"] = $"Return ONLY a single raw JSON object strictly conforming to this JSON Schema (exact property names, no markdown fences):\n{fallbackSchema.GetRawText()}"
+                    });
+                }
             }
         }
 

@@ -148,8 +148,16 @@ public static class DocSectionMatrix
     public static bool IsSupported(DocSection section, SectionPolicy policy) =>
         policy is SectionPolicy.Remove or SectionPolicy.Ignore || IsSemanticSupported(section);
 
-    public static bool TryParseSelector(string selector, out DocSection section) =>
-        SelectorMap.TryGetValue(selector, out section);
+    public static bool TryParseSelector(string? selector, out DocSection section)
+    {
+        if (string.IsNullOrWhiteSpace(selector))
+        {
+            section = default;
+            return false;
+        }
+
+        return SelectorMap.TryGetValue(selector, out section);
+    }
 
     public static string ToSelectorName(DocSection section) => section switch
     {
