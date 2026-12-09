@@ -4,6 +4,8 @@ exclude = ["spikes/", "tests/", "evals/"]
 [llm]
 provider = "anthropic"
 model = "claude-haiku-5-5"
+concurrency = 6
+max_retries = 8
 
 [sections]
 summary = "required"
