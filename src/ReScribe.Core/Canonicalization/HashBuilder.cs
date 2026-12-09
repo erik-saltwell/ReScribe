@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
@@ -129,11 +130,28 @@ public static class HashBuilder
 
     private static void FeedString(IncrementalHash hasher, string value)
     {
-        var bytes = Encoding.UTF8.GetBytes(value);
-        Span<byte> lenBuf = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32LittleEndian(lenBuf, bytes.Length);
-        hasher.AppendData(lenBuf);
-        hasher.AppendData(bytes);
+        var maxBytes = Encoding.UTF8.GetMaxByteCount(value.Length);
+        if (maxBytes <= 256)
+        {
+            Span<byte> buf = stackalloc byte[4 + maxBytes];
+            var written = Encoding.UTF8.GetBytes(value, buf[4..]);
+            BinaryPrimitives.WriteInt32LittleEndian(buf[..4], written);
+            hasher.AppendData(buf[..(4 + written)]);
+        }
+        else
+        {
+            var rented = ArrayPool<byte>.Shared.Rent(4 + maxBytes);
+            try
+            {
+                var written = Encoding.UTF8.GetBytes(value, rented.AsSpan(4));
+                BinaryPrimitives.WriteInt32LittleEndian(rented.AsSpan(0, 4), written);
+                hasher.AppendData(rented.AsSpan(0, 4 + written));
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
     }
 
     private static void FeedInt(IncrementalHash hasher, int value)

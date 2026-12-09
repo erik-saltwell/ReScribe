@@ -104,20 +104,25 @@ public sealed class CheckRunner
                     HashBuilder.CurrentExtractorVersion,
                     ChatClientFactory.BuildModelIdentity(llmCfg));
 
+                var llmConcurrency = Math.Max(1, llmCfg.Concurrency.Value);
+                using var llmGate = new SemaphoreSlim(llmConcurrency, llmConcurrency);
+
                 var analyzer = new MemberAnalyzer(
                     chatClient,
                     cacheStore,
                     invocationOpts,
                     isCheckOnly: true,
-                    affirmationsStore: affirmationsStore);
+                    affirmationsStore: affirmationsStore,
+                    llmConcurrencyGate: llmGate);
 
                 var docMap = workspace.TargetDocuments.ToDictionary(d => d.Document.Id);
+                var workerParallelism = Math.Max(llmConcurrency, Environment.ProcessorCount);
 
                 await Parallel.ForEachAsync(
                     semanticTargets,
                     new ParallelOptions
                     {
-                        MaxDegreeOfParallelism = Math.Max(1, llmCfg.Concurrency.Value),
+                        MaxDegreeOfParallelism = workerParallelism,
                         CancellationToken = cancellationToken
                     },
                     async (member, ct) =>

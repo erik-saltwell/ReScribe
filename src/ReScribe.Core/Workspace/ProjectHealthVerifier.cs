@@ -45,26 +45,93 @@ public sealed class ProjectHealthVerifier
 
         var selectedTreeSet = new HashSet<SyntaxTree>(selectedTrees);
 
-        // Check for blocking syntax or binding errors in selected files, or fatal missing references
-        // anywhere in the compilation. Ignore XML doc diagnostics (CS1570..CS1591, CS1710..CS1735)
-        // even under TreatWarningsAsErrors, because XmlDocInspector handles RS2004 directly.
+        // Check for blocking syntax or binding errors in selected files, plus project-wide fatal missing
+        // references. When most of the project is selected, use Roslyn's internally parallelized
+        // compilation.GetDiagnostics(); for narrow file-scoped runs, use GetDeclarationDiagnostics()
+        // plus per-selected-tree SemanticModel.GetDiagnostics() to avoid binding unselected method bodies.
         var blockingErrors = new List<Diagnostic>();
-        foreach (var diag in compilation.GetDiagnostics())
+
+        if (selectedTrees.Count * 2 >= compilation.SyntaxTrees.Count())
         {
-            if (diag.Severity != DiagnosticSeverity.Error || IsXmlDocDiagnostic(diag.Id))
+            foreach (var diag in compilation.GetDiagnostics())
             {
-                continue;
+                if (diag.Severity != DiagnosticSeverity.Error || IsXmlDocDiagnostic(diag.Id))
+                {
+                    continue;
+                }
+
+                if (FatalReferenceErrorIds.Contains(diag.Id) ||
+                    (diag.Location.SourceTree is { } sourceTree && selectedTreeSet.Contains(sourceTree)))
+                {
+                    blockingErrors.Add(diag);
+                }
+            }
+        }
+        else
+        {
+            var seenDiagKeys = new HashSet<(string Id, SyntaxTree? Tree, int SpanStart)>();
+
+            foreach (var diag in compilation.GetDeclarationDiagnostics())
+            {
+                if (diag.Severity != DiagnosticSeverity.Error || IsXmlDocDiagnostic(diag.Id))
+                {
+                    continue;
+                }
+
+                if (FatalReferenceErrorIds.Contains(diag.Id) ||
+                    (diag.Location.SourceTree is { } sourceTree && selectedTreeSet.Contains(sourceTree)))
+                {
+                    if (seenDiagKeys.Add((diag.Id, diag.Location.SourceTree, diag.Location.SourceSpan.Start)))
+                    {
+                        blockingErrors.Add(diag);
+                    }
+                }
             }
 
-            if (FatalReferenceErrorIds.Contains(diag.Id))
+            if (selectedTrees.Count == 1)
             {
-                blockingErrors.Add(diag);
-                continue;
-            }
+                var model = compilation.GetSemanticModel(selectedTrees[0]);
+                foreach (var diag in model.GetDiagnostics())
+                {
+                    if (diag.Severity != DiagnosticSeverity.Error || IsXmlDocDiagnostic(diag.Id))
+                    {
+                        continue;
+                    }
 
-            if (diag.Location.SourceTree is { } sourceTree && selectedTreeSet.Contains(sourceTree))
+                    if (seenDiagKeys.Add((diag.Id, diag.Location.SourceTree, diag.Location.SourceSpan.Start)))
+                    {
+                        blockingErrors.Add(diag);
+                    }
+                }
+            }
+            else if (selectedTrees.Count > 1)
             {
-                blockingErrors.Add(diag);
+                var perTreeErrors = new List<Diagnostic>[selectedTrees.Count];
+                Parallel.For(0, selectedTrees.Count, i =>
+                {
+                    var list = new List<Diagnostic>();
+                    var model = compilation.GetSemanticModel(selectedTrees[i]);
+                    foreach (var diag in model.GetDiagnostics())
+                    {
+                        if (diag.Severity == DiagnosticSeverity.Error && !IsXmlDocDiagnostic(diag.Id))
+                        {
+                            list.Add(diag);
+                        }
+                    }
+
+                    perTreeErrors[i] = list;
+                });
+
+                foreach (var list in perTreeErrors)
+                {
+                    foreach (var diag in list)
+                    {
+                        if (seenDiagKeys.Add((diag.Id, diag.Location.SourceTree, diag.Location.SourceSpan.Start)))
+                        {
+                            blockingErrors.Add(diag);
+                        }
+                    }
+                }
             }
         }
 

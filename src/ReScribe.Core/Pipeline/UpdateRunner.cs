@@ -132,22 +132,24 @@ public sealed class UpdateRunner
             }
         }
 
-        // Initial member collection & bottom-up Tarjan SCC wave plan.
-        var initialMembers = await CollectMembersFromSolutionAsync(
+        // Initial member collection, compilation map, and semantic model map in a single parallel pass.
+        var (initialMembers, currentCompilations, initialModelCache) = await CollectMembersAndModelsAsync(
             workingSolution,
             targetDocuments,
             resolveFileConfig,
-            cancellationToken).ConfigureAwait(false);
-
-        var initialModelCache = await BuildSemanticModelCacheAsync(
-            workingSolution,
-            targetDocuments,
             cancellationToken).ConfigureAwait(false);
 
         var wavePlan = _graphBuilder.BuildWaves(
             initialMembers,
             tree => initialModelCache[tree],
             cancellationToken);
+
+        var currentByKey = initialMembers
+            .GroupBy(m => (m.DocId, m.FilePath))
+            .ToDictionary(g => g.Key, g => g.First());
+        var targetDocById = targetDocuments.ToDictionary(t => t.DocumentId);
+        var freshDocs = new HashSet<DocumentId>(targetDocuments.Select(t => t.DocumentId));
+        var freshCompilations = new HashSet<ProjectId>(currentCompilations.Keys);
 
         var reporter = opts.Progress ?? NullProgressReporter.Instance;
         var failedFiles = new HashSet<string>(PathComparer);
@@ -161,6 +163,9 @@ public sealed class UpdateRunner
         var totalPlannedMembers = wavePlan.Waves.Sum(w => w.Count);
         var completedProgressCount = 0;
         var cancelled = false;
+        var workerParallelism = opts.Concurrency <= 1
+            ? 1
+            : Math.Max(opts.Concurrency, Environment.ProcessorCount);
 
         // Execute topological waves sequentially so Wave k+1 observes Wave k's updated callee XML docs!
         try
@@ -170,28 +175,38 @@ public sealed class UpdateRunner
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // Refresh members and compilations against the current in-memory workingSolution.
-                var currentMembers = await CollectMembersFromSolutionAsync(
-                    workingSolution,
-                    targetDocuments,
-                    resolveFileConfig,
-                    cancellationToken).ConfigureAwait(false);
+                // Refresh ONLY stale documents needed by this wave — skipping entirely if prior wave made 0 edits!
+                var staleWaveDocs = wave
+                    .Where(m => !failedFiles.Contains(m.FilePath) && !freshDocs.Contains(m.DocumentId))
+                    .Select(m => m.DocumentId)
+                    .Distinct()
+                    .Where(targetDocById.ContainsKey)
+                    .Select(id => targetDocById[id])
+                    .ToList();
 
-                var currentByKey = currentMembers
-                    .GroupBy(m => (m.DocId, m.FilePath))
-                    .ToDictionary(g => g.Key, g => g.First());
-
-                var currentCompilations = new Dictionary<ProjectId, Compilation>();
-                foreach (var projId in targetDocuments.Select(t => t.ProjectId).Distinct())
+                if (staleWaveDocs.Count > 0)
                 {
-                    var proj = workingSolution.GetProject(projId);
-                    if (proj is not null)
+                    var (refreshedMembers, refreshedCompilations, _) = await CollectMembersAndModelsAsync(
+                        workingSolution,
+                        staleWaveDocs,
+                        resolveFileConfig,
+                        cancellationToken,
+                        existingFreshCompilations: freshCompilations.Count > 0 ? currentCompilations : null).ConfigureAwait(false);
+
+                    foreach (var (pid, comp) in refreshedCompilations)
                     {
-                        var comp = await proj.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
-                        if (comp is not null)
-                        {
-                            currentCompilations[projId] = comp;
-                        }
+                        currentCompilations[pid] = comp;
+                        freshCompilations.Add(pid);
+                    }
+
+                    foreach (var rm in refreshedMembers)
+                    {
+                        currentByKey[(rm.DocId, rm.FilePath)] = rm;
+                    }
+
+                    foreach (var d in staleWaveDocs)
+                    {
+                        freshDocs.Add(d.DocumentId);
                     }
                 }
 
@@ -215,7 +230,7 @@ public sealed class UpdateRunner
                     waveWork,
                     new ParallelOptions
                     {
-                        MaxDegreeOfParallelism = Math.Max(1, opts.Concurrency),
+                        MaxDegreeOfParallelism = workerParallelism,
                         CancellationToken = cancellationToken
                     },
                     async (member, ct) =>
@@ -276,7 +291,8 @@ public sealed class UpdateRunner
                     }
                 }
 
-                // Splice Wave k's approved edits into workingSolution (verified by 3-part gate per splice!).
+                // Splice & verify Wave k's approved edits in parallel across files, then apply to workingSolution in deterministic order.
+                var spliceTargets = new List<(string FilePath, DocumentId DocId, Microsoft.CodeAnalysis.Text.SourceText PreWaveText, CSharpParseOptions ParseOpts, List<(TargetMember Member, IReadOnlyList<ApprovedSpanEdit> Edits)> MemberEdits)>();
                 foreach (var (filePath, memberEditList) in waveEditsByFile.OrderBy(kv => kv.Key, StringComparer.Ordinal))
                 {
                     if (failedFiles.Contains(filePath))
@@ -296,30 +312,68 @@ public sealed class UpdateRunner
                         ? po
                         : new CSharpParseOptions(LanguageVersion.Preview, DocumentationMode.Diagnose);
 
-                    try
+                    spliceTargets.Add((filePath, docId, preWaveText, parseOpts, memberEditList));
+                }
+
+                if (spliceTargets.Count > 0)
+                {
+                    var spliceResults = new (SplicePlanResult? Plan, OperationalError? Error)[spliceTargets.Count];
+
+                    void RunSplice(int idx)
                     {
-                        var splicePlan = _splicer.ApplyEdits(preWaveText, memberEditList);
-                        if (splicePlan.AppliedChanges.Count == 0)
+                        var target = spliceTargets[idx];
+                        try
                         {
+                            var splicePlan = _splicer.ApplyEdits(target.PreWaveText, target.MemberEdits);
+                            if (splicePlan.AppliedChanges.Count == 0)
+                            {
+                                return;
+                            }
+
+                            _verificationGate.VerifyOrThrow(
+                                target.FilePath,
+                                target.PreWaveText,
+                                splicePlan.UpdatedText,
+                                target.ParseOpts,
+                                splicePlan.AppliedChanges,
+                                splicePlan.ProtectedSpans);
+
+                            spliceResults[idx] = (splicePlan, null);
+                        }
+                        catch (PostEditVerificationException ex)
+                        {
+                            spliceResults[idx] = (null, ex.ToOperationalError());
+                        }
+                    }
+
+                    if (spliceTargets.Count == 1)
+                    {
+                        RunSplice(0);
+                    }
+                    else
+                    {
+                        Parallel.For(0, spliceTargets.Count, new ParallelOptions { CancellationToken = cancellationToken }, RunSplice);
+                    }
+
+                    for (var i = 0; i < spliceTargets.Count; i++)
+                    {
+                        var target = spliceTargets[i];
+                        var (plan, err) = spliceResults[i];
+                        if (err is not null)
+                        {
+                            failedFiles.Add(target.FilePath);
+                            allErrors.Add(err);
                             continue;
                         }
 
-                        _verificationGate.VerifyOrThrow(
-                            filePath,
-                            preWaveText,
-                            splicePlan.UpdatedText,
-                            parseOpts,
-                            splicePlan.AppliedChanges,
-                            splicePlan.ProtectedSpans);
-
-                        workingSolution = workingSolution.WithDocumentText(docId, splicePlan.UpdatedText);
-                        modifiedFiles.Add(filePath);
-                        allAppliedEdits.AddRange(splicePlan.AppliedEdits);
-                    }
-                    catch (PostEditVerificationException ex)
-                    {
-                        failedFiles.Add(filePath);
-                        allErrors.Add(ex.ToOperationalError());
+                        if (plan is not null)
+                        {
+                            workingSolution = workingSolution.WithDocumentText(target.DocId, plan.UpdatedText);
+                            freshDocs.Clear();
+                            freshCompilations.Clear();
+                            modifiedFiles.Add(target.FilePath);
+                            allAppliedEdits.AddRange(plan.AppliedEdits);
+                        }
                     }
                 }
             }
@@ -345,6 +399,8 @@ public sealed class UpdateRunner
 
         if (!cancelled)
         {
+            // Verify original-disk vs. final text in parallel across modified files, then atomically write survivors.
+            var finalTargets = new List<(string FilePath, Microsoft.CodeAnalysis.Text.SourceText OrigText, Microsoft.CodeAnalysis.Text.SourceText FinalText, CSharpParseOptions ParseOpts)>();
             foreach (var filePath in modifiedFiles.OrderBy(f => f, StringComparer.Ordinal))
             {
                 if (failedFiles.Contains(filePath))
@@ -365,24 +421,48 @@ public sealed class UpdateRunner
                     ? po
                     : new CSharpParseOptions(LanguageVersion.Preview, DocumentationMode.Diagnose);
 
-                // End-to-end Invariant 2 (tokens & directives) + Invariant 3 (zero new diagnostics) check
-                // directly from original disk text to final text!
-                var endToEndDiffChanges = finalText.GetTextChanges(origText).ToList();
-                var gate = _verificationGate.Verify(origText, finalText, parseOpts, endToEndDiffChanges);
-                if (!gate.Passed)
+                finalTargets.Add((filePath, origText, finalText, parseOpts));
+            }
+
+            if (finalTargets.Count > 0)
+            {
+                var gateResults = new PostEditGateResult[finalTargets.Count];
+
+                void RunFinalGate(int idx)
                 {
-                    failedFiles.Add(filePath);
-                    allErrors.Add(new PostEditVerificationException(filePath, gate.Errors).ToOperationalError());
-                    continue;
+                    var t = finalTargets[idx];
+                    var endToEndDiffChanges = t.FinalText.GetTextChanges(t.OrigText).ToList();
+                    gateResults[idx] = _verificationGate.Verify(t.OrigText, t.FinalText, t.ParseOpts, endToEndDiffChanges);
                 }
 
-                var finalContent = finalText.ToString();
-                updatedFileContents[filePath] = finalContent;
-
-                if (opts.WriteToDisk)
+                if (finalTargets.Count == 1)
                 {
-                    await AtomicFileWriter.WriteAtomicAsync(filePath, finalContent, cancellationToken: cancellationToken)
-                        .ConfigureAwait(false);
+                    RunFinalGate(0);
+                }
+                else
+                {
+                    Parallel.For(0, finalTargets.Count, new ParallelOptions { CancellationToken = cancellationToken }, RunFinalGate);
+                }
+
+                for (var i = 0; i < finalTargets.Count; i++)
+                {
+                    var t = finalTargets[i];
+                    var gate = gateResults[i];
+                    if (!gate.Passed)
+                    {
+                        failedFiles.Add(t.FilePath);
+                        allErrors.Add(new PostEditVerificationException(t.FilePath, gate.Errors).ToOperationalError());
+                        continue;
+                    }
+
+                    var finalContent = t.FinalText.ToString();
+                    updatedFileContents[t.FilePath] = finalContent;
+
+                    if (opts.WriteToDisk)
+                    {
+                        await AtomicFileWriter.WriteAtomicAsync(t.FilePath, finalContent, cancellationToken: cancellationToken)
+                            .ConfigureAwait(false);
+                    }
                 }
             }
 
@@ -653,26 +733,57 @@ public sealed class UpdateRunner
         Func<string, ResolvedFileConfig> resolveFileConfig,
         CancellationToken cancellationToken)
     {
-        var compCache = new Dictionary<ProjectId, Compilation>();
-        var results = new List<TargetMember>();
+        var (members, _, _) = await CollectMembersAndModelsAsync(
+            solution,
+            targetDocuments,
+            resolveFileConfig,
+            cancellationToken).ConfigureAwait(false);
+        return members;
+    }
+
+    private async Task<(List<TargetMember> Members, Dictionary<ProjectId, Compilation> Compilations, Dictionary<SyntaxTree, SemanticModel> Models)>
+        CollectMembersAndModelsAsync(
+            Solution solution,
+            IReadOnlyList<(string FilePath, DocumentId DocumentId, ProjectId ProjectId)> targetDocuments,
+            Func<string, ResolvedFileConfig> resolveFileConfig,
+            CancellationToken cancellationToken,
+            Dictionary<ProjectId, Compilation>? existingFreshCompilations = null)
+    {
+        var compCache = existingFreshCompilations is not null
+            ? new Dictionary<ProjectId, Compilation>(existingFreshCompilations)
+            : new Dictionary<ProjectId, Compilation>();
+        var distinctProjectIds = targetDocuments
+            .Select(t => t.ProjectId)
+            .Distinct()
+            .Where(pid => !compCache.ContainsKey(pid))
+            .ToList();
+        var compResults = await Task.WhenAll(distinctProjectIds.Select(async projId =>
+        {
+            var proj = solution.GetProject(projId);
+            var comp = proj is not null
+                ? await proj.GetCompilationAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+            return (projId, comp);
+        })).ConfigureAwait(false);
+
+        foreach (var (projId, comp) in compResults)
+        {
+            if (comp is not null)
+            {
+                compCache[projId] = comp;
+            }
+        }
+
+        // Resolve syntax trees, semantic models, and per-file configs first.
+        var workItems = new List<(string FilePath, DocumentId DocId, SyntaxTree Tree, SemanticModel Model, Compilation Comp, ResolvedFileConfig Config)>(targetDocuments.Count);
+        var modelCache = new Dictionary<SyntaxTree, SemanticModel>(targetDocuments.Count);
 
         foreach (var (filePath, docId, projId) in targetDocuments)
         {
             var doc = solution.GetDocument(docId);
-            if (doc is null)
+            if (doc is null || !compCache.TryGetValue(projId, out var comp))
             {
                 continue;
-            }
-
-            if (!compCache.TryGetValue(projId, out var comp))
-            {
-                comp = await doc.Project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
-                if (comp is null)
-                {
-                    continue;
-                }
-
-                compCache[projId] = comp;
             }
 
             var tree = await doc.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false);
@@ -681,50 +792,52 @@ public sealed class UpdateRunner
                 continue;
             }
 
-            var model = comp.GetSemanticModel(tree);
+            if (!modelCache.TryGetValue(tree, out var model))
+            {
+                model = comp.GetSemanticModel(tree);
+                modelCache[tree] = model;
+            }
+
             var cfg = resolveFileConfig(filePath);
-            var members = _memberCollector.CollectFromDocument(docId, filePath, tree, model, comp, cfg, cancellationToken);
-            results.AddRange(members);
+            workItems.Add((filePath, docId, tree, model, comp, cfg));
         }
 
-        return results;
-    }
-
-    private static async Task<Dictionary<SyntaxTree, SemanticModel>> BuildSemanticModelCacheAsync(
-        Solution solution,
-        IReadOnlyList<(string FilePath, DocumentId DocumentId, ProjectId ProjectId)> targetDocuments,
-        CancellationToken cancellationToken)
-    {
-        var compCache = new Dictionary<ProjectId, Compilation>();
-        var modelCache = new Dictionary<SyntaxTree, SemanticModel>();
-
-        foreach (var (_, docId, projId) in targetDocuments)
+        if (workItems.Count == 0)
         {
-            var doc = solution.GetDocument(docId);
-            if (doc is null)
-            {
-                continue;
-            }
-
-            if (!compCache.TryGetValue(projId, out var comp))
-            {
-                comp = await doc.Project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
-                if (comp is null)
-                {
-                    continue;
-                }
-
-                compCache[projId] = comp;
-            }
-
-            var tree = await doc.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false);
-            if (tree is not null && !modelCache.ContainsKey(tree))
-            {
-                modelCache[tree] = comp.GetSemanticModel(tree);
-            }
+            return ([], compCache, modelCache);
         }
 
-        return modelCache;
+        if (workItems.Count == 1)
+        {
+            var w = workItems[0];
+            var single = _memberCollector.CollectFromDocument(w.DocId, w.FilePath, w.Tree, w.Model, w.Comp, w.Config, cancellationToken);
+            return (single.ToList(), compCache, modelCache);
+        }
+
+        var perDocMembers = new IReadOnlyList<TargetMember>[workItems.Count];
+        Parallel.For(
+            0,
+            workItems.Count,
+            new ParallelOptions { CancellationToken = cancellationToken },
+            i =>
+            {
+                var w = workItems[i];
+                perDocMembers[i] = _memberCollector.CollectFromDocument(w.DocId, w.FilePath, w.Tree, w.Model, w.Comp, w.Config, cancellationToken);
+            });
+
+        var total = 0;
+        for (var i = 0; i < perDocMembers.Length; i++)
+        {
+            total += perDocMembers[i].Count;
+        }
+
+        var results = new List<TargetMember>(total);
+        for (var i = 0; i < perDocMembers.Length; i++)
+        {
+            results.AddRange(perDocMembers[i]);
+        }
+
+        return (results, compCache, modelCache);
     }
 
     private sealed record WaveMemberOutcome(

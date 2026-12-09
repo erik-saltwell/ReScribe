@@ -27,6 +27,7 @@ public sealed class MemberAnalyzer : IMemberSemanticAnalyzer
     private readonly DeterministicEditGuard _editGuard;
     private readonly HashSet<string> _runFindingIds;
     private readonly AffirmationsStore? _affirmationsStore;
+    private readonly SemaphoreSlim? _llmConcurrencyGate;
 
     public MemberAnalyzer(
         IChatClient chatClient,
@@ -37,7 +38,8 @@ public sealed class MemberAnalyzer : IMemberSemanticAnalyzer
         Layer1XmlValidator? validator = null,
         DeterministicEditGuard? editGuard = null,
         HashSet<string>? runFindingIds = null,
-        AffirmationsStore? affirmationsStore = null)
+        AffirmationsStore? affirmationsStore = null,
+        SemaphoreSlim? llmConcurrencyGate = null)
     {
         _chatClient = chatClient ?? throw new ArgumentNullException(nameof(chatClient));
         _cacheStore = cacheStore;
@@ -48,6 +50,7 @@ public sealed class MemberAnalyzer : IMemberSemanticAnalyzer
         _editGuard = editGuard ?? new DeterministicEditGuard();
         _runFindingIds = runFindingIds ?? new HashSet<string>(StringComparer.Ordinal);
         _affirmationsStore = affirmationsStore;
+        _llmConcurrencyGate = llmConcurrencyGate;
     }
 
     public async Task<MemberSemanticResult> AnalyzeAsync(
@@ -113,50 +116,62 @@ public sealed class MemberAnalyzer : IMemberSemanticAnalyzer
 
         if (response is null)
         {
-            var messages = new List<ChatMessage>
+            if (_llmConcurrencyGate is not null)
             {
-                new(ChatRole.System, PromptCatalog.GenerateDocSystemPrompt),
-                new(ChatRole.User, PromptCatalog.BuildGenerateUserPrompt(member, packet))
-            };
-
-            var attempt1 = await _invoker.InvokeAsync<GenerateDocResponse>(
-                _chatClient,
-                messages,
-                ResponseSchemas.GenerateDocResponseFormat,
-                _invocationOptions,
-                cancellationToken).ConfigureAwait(false);
-
-            var validation = _validator.ValidateGenerateResponse(member, attempt1.Value);
-            string finalJson;
-
-            if (validation.IsValid)
-            {
-                response = attempt1.Value;
-                finalJson = attempt1.RawJson;
+                await _llmConcurrencyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
-            else
-            {
-                // Max 1 targeted Layer-1 retry feeding back exact deterministic errors (Functional Spec §8.4).
-                messages.Add(new ChatMessage(ChatRole.Assistant, attempt1.RawJson));
-                messages.Add(new ChatMessage(ChatRole.User, PromptCatalog.BuildTargetedValidationRetryPrompt(validation.Errors)));
 
-                var attempt2 = await _invoker.InvokeAsync<GenerateDocResponse>(
+            string finalJson;
+            try
+            {
+                var messages = new List<ChatMessage>
+                {
+                    new(ChatRole.System, PromptCatalog.GenerateDocSystemPrompt),
+                    new(ChatRole.User, PromptCatalog.BuildGenerateUserPrompt(member, packet))
+                };
+
+                var attempt1 = await _invoker.InvokeAsync<GenerateDocResponse>(
                     _chatClient,
                     messages,
                     ResponseSchemas.GenerateDocResponseFormat,
                     _invocationOptions,
                     cancellationToken).ConfigureAwait(false);
 
-                var validation2 = _validator.ValidateGenerateResponse(member, attempt2.Value);
-                if (!validation2.IsValid)
-                {
-                    throw new LlmFailureException(
-                        $"Layer-1 XML validation failed after targeted retry for '{member.DocId}': {string.Join("; ", validation2.Errors)}",
-                        isTransient: false);
-                }
+                var validation = _validator.ValidateGenerateResponse(member, attempt1.Value);
 
-                response = attempt2.Value;
-                finalJson = attempt2.RawJson;
+                if (validation.IsValid)
+                {
+                    response = attempt1.Value;
+                    finalJson = attempt1.RawJson;
+                }
+                else
+                {
+                    // Max 1 targeted Layer-1 retry feeding back exact deterministic errors (Functional Spec §8.4).
+                    messages.Add(new ChatMessage(ChatRole.Assistant, attempt1.RawJson));
+                    messages.Add(new ChatMessage(ChatRole.User, PromptCatalog.BuildTargetedValidationRetryPrompt(validation.Errors)));
+
+                    var attempt2 = await _invoker.InvokeAsync<GenerateDocResponse>(
+                        _chatClient,
+                        messages,
+                        ResponseSchemas.GenerateDocResponseFormat,
+                        _invocationOptions,
+                        cancellationToken).ConfigureAwait(false);
+
+                    var validation2 = _validator.ValidateGenerateResponse(member, attempt2.Value);
+                    if (!validation2.IsValid)
+                    {
+                        throw new LlmFailureException(
+                            $"Layer-1 XML validation failed after targeted retry for '{member.DocId}': {string.Join("; ", validation2.Errors)}",
+                            isTransient: false);
+                    }
+
+                    response = attempt2.Value;
+                    finalJson = attempt2.RawJson;
+                }
+            }
+            finally
+            {
+                _llmConcurrencyGate?.Release();
             }
 
             if (_cacheStore is not null)
@@ -231,50 +246,62 @@ public sealed class MemberAnalyzer : IMemberSemanticAnalyzer
 
         if (analysis is null)
         {
-            var messages = new List<ChatMessage>
+            if (_llmConcurrencyGate is not null)
             {
-                new(ChatRole.System, PromptCatalog.AnalyzeDocSystemPrompt),
-                new(ChatRole.User, PromptCatalog.BuildAnalyzeUserPrompt(member, packet))
-            };
-
-            var attempt1 = await _invoker.InvokeAsync<AnalyzeDocResponse>(
-                _chatClient,
-                messages,
-                ResponseSchemas.AnalyzeDocResponseFormat,
-                _invocationOptions,
-                cancellationToken).ConfigureAwait(false);
-
-            var validation = _validator.ValidateAnalyzeResponse(member, attempt1.Value);
-            string finalJson;
-
-            if (validation.IsValid)
-            {
-                analysis = attempt1.Value;
-                finalJson = attempt1.RawJson;
+                await _llmConcurrencyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
-            else
-            {
-                // Max 1 targeted Layer-1 retry feeding back exact deterministic errors.
-                messages.Add(new ChatMessage(ChatRole.Assistant, attempt1.RawJson));
-                messages.Add(new ChatMessage(ChatRole.User, PromptCatalog.BuildTargetedValidationRetryPrompt(validation.Errors)));
 
-                var attempt2 = await _invoker.InvokeAsync<AnalyzeDocResponse>(
+            string finalJson;
+            try
+            {
+                var messages = new List<ChatMessage>
+                {
+                    new(ChatRole.System, PromptCatalog.AnalyzeDocSystemPrompt),
+                    new(ChatRole.User, PromptCatalog.BuildAnalyzeUserPrompt(member, packet))
+                };
+
+                var attempt1 = await _invoker.InvokeAsync<AnalyzeDocResponse>(
                     _chatClient,
                     messages,
                     ResponseSchemas.AnalyzeDocResponseFormat,
                     _invocationOptions,
                     cancellationToken).ConfigureAwait(false);
 
-                var validation2 = _validator.ValidateAnalyzeResponse(member, attempt2.Value);
-                if (!validation2.IsValid)
-                {
-                    throw new LlmFailureException(
-                        $"Layer-1 XML validation failed after targeted retry for '{member.DocId}': {string.Join("; ", validation2.Errors)}",
-                        isTransient: false);
-                }
+                var validation = _validator.ValidateAnalyzeResponse(member, attempt1.Value);
 
-                analysis = attempt2.Value;
-                finalJson = attempt2.RawJson;
+                if (validation.IsValid)
+                {
+                    analysis = attempt1.Value;
+                    finalJson = attempt1.RawJson;
+                }
+                else
+                {
+                    // Max 1 targeted Layer-1 retry feeding back exact deterministic errors.
+                    messages.Add(new ChatMessage(ChatRole.Assistant, attempt1.RawJson));
+                    messages.Add(new ChatMessage(ChatRole.User, PromptCatalog.BuildTargetedValidationRetryPrompt(validation.Errors)));
+
+                    var attempt2 = await _invoker.InvokeAsync<AnalyzeDocResponse>(
+                        _chatClient,
+                        messages,
+                        ResponseSchemas.AnalyzeDocResponseFormat,
+                        _invocationOptions,
+                        cancellationToken).ConfigureAwait(false);
+
+                    var validation2 = _validator.ValidateAnalyzeResponse(member, attempt2.Value);
+                    if (!validation2.IsValid)
+                    {
+                        throw new LlmFailureException(
+                            $"Layer-1 XML validation failed after targeted retry for '{member.DocId}': {string.Join("; ", validation2.Errors)}",
+                            isTransient: false);
+                    }
+
+                    analysis = attempt2.Value;
+                    finalJson = attempt2.RawJson;
+                }
+            }
+            finally
+            {
+                _llmConcurrencyGate?.Release();
             }
 
             if (_cacheStore is not null)

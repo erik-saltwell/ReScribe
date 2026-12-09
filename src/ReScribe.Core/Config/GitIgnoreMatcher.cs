@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -5,6 +6,7 @@ namespace ReScribe.Core.Config;
 
 public sealed class GitIgnoreMatcher
 {
+    private static readonly SearchValues<char> GlobMetaChars = SearchValues.Create("*?[\\");
     private readonly IReadOnlyList<CompiledRule> _rules;
     private readonly string _baseDirectory;
 
@@ -156,7 +158,7 @@ public sealed class GitIgnoreMatcher
                 continue;
             }
 
-            if (rule.Regex.IsMatch(relativePath))
+            if (rule.IsMatch(relativePath))
             {
                 decision = !rule.IsNegated;
             }
@@ -212,18 +214,42 @@ public sealed class GitIgnoreMatcher
             return null;
         }
 
+        // Fast-path common literal and `*.ext` unanchored patterns without regex overhead.
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        if (!anchored)
+        {
+            if (!pattern.AsSpan().ContainsAny(GlobMetaChars))
+            {
+                return new CompiledRule(null, pattern, LiteralMatchKind.SegmentEquals, comparison, directoryOnly, isNegated);
+            }
+
+            if (pattern.Length > 1 &&
+                pattern[0] == '*' &&
+                !pattern.AsSpan(1).ContainsAny(GlobMetaChars))
+            {
+                return new CompiledRule(null, pattern[1..], LiteralMatchKind.SegmentEndsWith, comparison, directoryOnly, isNegated);
+            }
+        }
+        else if (!pattern.AsSpan().ContainsAny(GlobMetaChars))
+        {
+            return new CompiledRule(null, pattern, LiteralMatchKind.FullPathEquals, comparison, directoryOnly, isNegated);
+        }
+
         var sb = new StringBuilder();
         sb.Append(anchored ? "^" : "(?:^|.*/)");
         AppendGitIgnoreGlob(sb, pattern);
         sb.Append('$');
 
-        var options = RegexOptions.Compiled | RegexOptions.CultureInvariant;
+        var options = RegexOptions.CultureInvariant;
         if (OperatingSystem.IsWindows())
         {
             options |= RegexOptions.IgnoreCase;
         }
 
-        return new CompiledRule(new Regex(sb.ToString(), options), directoryOnly, isNegated);
+        return new CompiledRule(new Regex(sb.ToString(), options), null, LiteralMatchKind.None, comparison, directoryOnly, isNegated);
     }
 
     private static void AppendGitIgnoreGlob(StringBuilder sb, string pattern)
@@ -359,5 +385,52 @@ public sealed class GitIgnoreMatcher
         return closeIndex + 1;
     }
 
-    private sealed record CompiledRule(Regex Regex, bool DirectoryOnly, bool IsNegated);
+    private enum LiteralMatchKind
+    {
+        None,
+        SegmentEquals,
+        SegmentEndsWith,
+        FullPathEquals
+    }
+
+    private sealed record CompiledRule(
+        Regex? Regex,
+        string? Literal,
+        LiteralMatchKind MatchKind,
+        StringComparison Comparison,
+        bool DirectoryOnly,
+        bool IsNegated)
+    {
+        public bool IsMatch(string relativePath)
+        {
+            if (Regex is not null)
+            {
+                return Regex.IsMatch(relativePath);
+            }
+
+            var literal = Literal!;
+            switch (MatchKind)
+            {
+                case LiteralMatchKind.FullPathEquals:
+                    return string.Equals(relativePath, literal, Comparison);
+
+                case LiteralMatchKind.SegmentEquals:
+                {
+                    var lastSlash = relativePath.LastIndexOf('/');
+                    var segment = lastSlash >= 0 ? relativePath.AsSpan(lastSlash + 1) : relativePath.AsSpan();
+                    return segment.Equals(literal.AsSpan(), Comparison);
+                }
+
+                case LiteralMatchKind.SegmentEndsWith:
+                {
+                    var lastSlash = relativePath.LastIndexOf('/');
+                    var segment = lastSlash >= 0 ? relativePath.AsSpan(lastSlash + 1) : relativePath.AsSpan();
+                    return segment.EndsWith(literal.AsSpan(), Comparison);
+                }
+
+                default:
+                    return false;
+            }
+        }
+    }
 }

@@ -23,20 +23,62 @@ public sealed class MemberCollector
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(configResolver);
 
-        var results = new List<TargetMember>();
-        foreach (var targetDoc in workspace.TargetDocuments)
+        var docs = workspace.TargetDocuments;
+        if (docs.Count == 0)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var fileConfig = configResolver.ResolveForFile(targetDoc.FilePath);
-            var members = CollectFromDocument(
-                targetDoc.Document.Id,
-                targetDoc.FilePath,
-                targetDoc.SyntaxTree,
-                targetDoc.SemanticModel,
-                targetDoc.Compilation,
+            return [];
+        }
+
+        if (docs.Count == 1)
+        {
+            var td = docs[0];
+            var fileConfig = configResolver.ResolveForFile(td.FilePath);
+            return CollectFromDocument(
+                td.Document.Id,
+                td.FilePath,
+                td.SyntaxTree,
+                td.SemanticModel,
+                td.Compilation,
                 fileConfig,
                 cancellationToken);
-            results.AddRange(members);
+        }
+
+        // Pre-resolve file configs on the calling thread, then inspect documents in parallel
+        // into indexed slots to preserve exact deterministic document/member order.
+        var fileConfigs = new ResolvedFileConfig[docs.Count];
+        for (var i = 0; i < docs.Count; i++)
+        {
+            fileConfigs[i] = configResolver.ResolveForFile(docs[i].FilePath);
+        }
+
+        var perDocResults = new IReadOnlyList<TargetMember>[docs.Count];
+        Parallel.For(
+            0,
+            docs.Count,
+            new ParallelOptions { CancellationToken = cancellationToken },
+            i =>
+            {
+                var targetDoc = docs[i];
+                perDocResults[i] = CollectFromDocument(
+                    targetDoc.Document.Id,
+                    targetDoc.FilePath,
+                    targetDoc.SyntaxTree,
+                    targetDoc.SemanticModel,
+                    targetDoc.Compilation,
+                    fileConfigs[i],
+                    cancellationToken);
+            });
+
+        var totalCount = 0;
+        for (var i = 0; i < perDocResults.Length; i++)
+        {
+            totalCount += perDocResults[i].Count;
+        }
+
+        var results = new List<TargetMember>(totalCount);
+        for (var i = 0; i < perDocResults.Length; i++)
+        {
+            results.AddRange(perDocResults[i]);
         }
 
         return results;
@@ -57,8 +99,10 @@ public sealed class MemberCollector
         }
 
         var root = syntaxTree.GetRoot(cancellationToken);
-        var treeDiagnostics = compilation.GetDiagnostics(cancellationToken)
-            .Where(d => d.Location.SourceTree == syntaxTree)
+        // CS1570 (malformed XML) is emitted directly on the SyntaxTree under DocumentationMode.Diagnose;
+        // avoid calling compilation.GetDiagnostics() per document (which re-diagnoses the whole project).
+        var treeDiagnostics = syntaxTree.GetDiagnostics(cancellationToken)
+            .Where(d => d.Id == "CS1570")
             .ToList();
 
         var targets = new List<TargetMember>();

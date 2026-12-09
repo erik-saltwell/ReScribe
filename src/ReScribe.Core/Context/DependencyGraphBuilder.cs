@@ -54,21 +54,32 @@ public sealed class DependencyGraphBuilder
         var docIds = membersByDocId.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
         var docIdSet = new HashSet<string>(docIds, StringComparer.Ordinal);
 
-        // Extract direct edges caller -> callee among in-scope target members.
-        var adjacency = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        foreach (var docId in docIds)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var deps = new SortedSet<string>(StringComparer.Ordinal);
-
-            foreach (var member in membersByDocId[docId])
+        // Extract direct edges caller -> callee among in-scope target members in parallel
+        // into indexed slots so the resulting adjacency lists are 100% deterministic.
+        var depsByIndex = new IReadOnlyList<string>[docIds.Count];
+        Parallel.For(
+            0,
+            docIds.Count,
+            new ParallelOptions { CancellationToken = cancellationToken },
+            i =>
             {
-                var tree = member.DeclarationNode.SyntaxTree;
-                var model = getSemanticModel(tree);
-                CollectDirectInScopeReferences(member.DeclarationNode, model, docId, docIdSet, deps, cancellationToken);
-            }
+                var docId = docIds[i];
+                var deps = new SortedSet<string>(StringComparer.Ordinal);
 
-            adjacency[docId] = deps.ToList();
+                foreach (var member in membersByDocId[docId])
+                {
+                    var tree = member.DeclarationNode.SyntaxTree;
+                    var model = getSemanticModel(tree);
+                    CollectDirectInScopeReferences(member.DeclarationNode, model, docId, docIdSet, deps, cancellationToken);
+                }
+
+                depsByIndex[i] = deps.Count == 0 ? [] : deps.ToList();
+            });
+
+        var adjacency = new Dictionary<string, IReadOnlyList<string>>(docIds.Count, StringComparer.Ordinal);
+        for (var i = 0; i < docIds.Count; i++)
+        {
+            adjacency[docIds[i]] = depsByIndex[i];
         }
 
         // Run Tarjan's SCC algorithm in deterministic DocId order.
@@ -183,6 +194,15 @@ public sealed class DependencyGraphBuilder
                 or MemberAccessExpressionSyntax
                 or IdentifierNameSyntax
                 or ElementAccessExpressionSyntax))
+            {
+                continue;
+            }
+
+            // Skip RHS identifier of a MemberAccessExpression (a.B) because the parent MemberAccessExpression
+            // already resolves to the exact same symbol.
+            if (node is IdentifierNameSyntax &&
+                node.Parent is MemberAccessExpressionSyntax parentMa &&
+                ReferenceEquals(parentMa.Name, node))
             {
                 continue;
             }

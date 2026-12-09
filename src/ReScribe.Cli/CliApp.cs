@@ -282,13 +282,17 @@ public static class CliApp
                         MaxTransientRetries: llmCfg.MaxRetries.Value,
                         RequestTimeout: TimeSpan.FromSeconds(llmCfg.TimeoutSeconds.Value));
 
+                    var llmConcurrency = Math.Max(1, llmCfg.Concurrency.Value);
+                    using var llmGate = new SemaphoreSlim(llmConcurrency, llmConcurrency);
+
                     var lazyAnalyzer = new LazyMemberSemanticAnalyzer(() =>
                         new MemberAnalyzer(
                             ResolveChatClient(),
                             cacheStore,
                             invocationOpts,
                             isCheckOnly: false,
-                            affirmationsStore: affirmationsStore));
+                            affirmationsStore: affirmationsStore,
+                            llmConcurrencyGate: llmGate));
 
                     var cacheInputs = new CacheKeyInputs(
                         PromptCatalog.CurrentPromptVersion,

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Data.Sqlite;
 
 namespace ReScribe.Core.Caching;
@@ -65,6 +66,7 @@ public sealed class SqliteCacheStore : IAsyncDisposable, IDisposable
     private readonly string _databasePath;
     private readonly CacheAccessMode _mode;
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly ConcurrentDictionary<string, byte> _trackedMemberIds = new(StringComparer.Ordinal);
     private SqliteConnection? _connection;
     private bool _disposed;
 
@@ -327,6 +329,7 @@ public sealed class SqliteCacheStore : IAsyncDisposable, IDisposable
             cmd.Parameters.AddWithValue("$codeHash", codeHash);
             cmd.Parameters.AddWithValue("$docHash", writtenDocHash);
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            _trackedMemberIds.TryAdd(memberDocId, 0);
         }
         finally
         {
@@ -344,7 +347,7 @@ public sealed class SqliteCacheStore : IAsyncDisposable, IDisposable
         string currentDocHash,
         CancellationToken cancellationToken = default)
     {
-        if (_mode == CacheAccessMode.Disabled || _connection is null)
+        if (_mode == CacheAccessMode.Disabled || _connection is null || !_trackedMemberIds.ContainsKey(memberDocId))
         {
             return false;
         }
@@ -531,6 +534,11 @@ public sealed class SqliteCacheStore : IAsyncDisposable, IDisposable
                 vac.CommandText = "VACUUM;";
                 await vac.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
+
+            if (includeStats)
+            {
+                _trackedMemberIds.Clear();
+            }
         }
         finally
         {
@@ -624,6 +632,18 @@ public sealed class SqliteCacheStore : IAsyncDisposable, IDisposable
                 PRAGMA user_version = {CurrentSchemaVersion};
                 """;
             await schemaCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // Preload tracked member IDs so CheckAndRecordManualEditAsync can skip SQLite lock/query
+        // for untracked members in O(1) without touching disk.
+        await using (var loadTrackedCmd = _connection.CreateCommand())
+        {
+            loadTrackedCmd.CommandText = "SELECT member_doc_id FROM generated_doc_tracking;";
+            await using var reader = await loadTrackedCmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                _trackedMemberIds.TryAdd(reader.GetString(0), 0);
+            }
         }
     }
 

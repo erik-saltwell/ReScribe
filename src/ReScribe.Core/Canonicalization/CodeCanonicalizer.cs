@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -16,6 +17,11 @@ namespace ReScribe.Core.Canonicalization;
 public static class CodeCanonicalizer
 {
     public const string CanonicalizerVersion = "code-v1";
+
+    private static readonly ConditionalWeakTable<CSharpParseOptions, CachedParseOptionsStrings> ParseOptionsCache = new();
+    private static readonly ConditionalWeakTable<SyntaxTree, IReadOnlyList<DirectiveTriviaSyntax>> TreeDirectivesCache = new();
+
+    private sealed record CachedParseOptionsStrings(string EnclosingPrefix, string ParseOptionsHeader);
 
     public static string ComputeHash(
         SyntaxNode declarationNode,
@@ -75,80 +81,115 @@ public static class CodeCanonicalizer
 
     public static string ExtractEnclosingDirectiveContext(SyntaxNode declarationNode, CSharpParseOptions parseOptions)
     {
-        var sb = new StringBuilder();
-        sb.Append("ver=").Append(CanonicalizerVersion).Append('\n');
-        sb.Append("lang=").Append(parseOptions.LanguageVersion).Append('\n');
+        var cachedOpts = GetCachedParseOptions(parseOptions);
 
-        var symbols = parseOptions.PreprocessorSymbolNames
-            .OrderBy(s => s, StringComparer.Ordinal);
-        sb.Append("syms=").Append(string.Join(",", symbols)).Append('\n');
-
-        if (declarationNode.SyntaxTree?.GetRoot() is CompilationUnitSyntax root)
+        var tree = declarationNode.SyntaxTree;
+        var directives = tree is not null ? GetTreeDirectives(tree) : [];
+        if (directives.Count == 0)
         {
-            var memberCodeStart = declarationNode.SpanStart;
-            var nullableState = "default";
-            var activeIfStack = new Stack<string>();
-            var pragmaDirectives = new List<string>();
+            return tree is not null
+                ? cachedOpts.EnclosingPrefix + "nullable=default\n"
+                : cachedOpts.EnclosingPrefix;
+        }
 
-            for (var directive = root.GetFirstDirective(); directive is not null; directive = directive.GetNextDirective())
+        var sb = new StringBuilder(cachedOpts.EnclosingPrefix.Length + 64);
+        sb.Append(cachedOpts.EnclosingPrefix);
+
+        var memberCodeStart = declarationNode.SpanStart;
+        var nullableState = "default";
+        var activeIfStack = new Stack<string>();
+        var pragmaDirectives = new List<string>();
+
+        for (var i = 0; i < directives.Count; i++)
+        {
+            var directive = directives[i];
+            if (directive.SpanStart >= memberCodeStart)
             {
-                if (directive.SpanStart >= memberCodeStart)
-                {
+                break;
+            }
+
+            switch (directive)
+            {
+                case NullableDirectiveTriviaSyntax nd:
+                    nullableState = CanonicalizeDirectiveTokens(nd);
                     break;
-                }
-
-                switch (directive)
-                {
-                    case NullableDirectiveTriviaSyntax nd:
-                        nullableState = CanonicalizeDirectiveTokens(nd);
-                        break;
-                    case IfDirectiveTriviaSyntax ifd:
-                        activeIfStack.Push(CanonicalizeDirectiveTokens(ifd));
-                        break;
-                    case ElifDirectiveTriviaSyntax elifd:
-                        if (activeIfStack.Count > 0) activeIfStack.Pop();
-                        activeIfStack.Push(CanonicalizeDirectiveTokens(elifd));
-                        break;
-                    case ElseDirectiveTriviaSyntax:
-                        if (activeIfStack.Count > 0)
-                        {
-                            var prev = activeIfStack.Pop();
-                            activeIfStack.Push($"!({prev})");
-                        }
-                        else
-                        {
-                            activeIfStack.Push("#else");
-                        }
-                        break;
-                    case EndIfDirectiveTriviaSyntax:
-                        if (activeIfStack.Count > 0) activeIfStack.Pop();
-                        break;
-                    case PragmaWarningDirectiveTriviaSyntax pwd:
-                        pragmaDirectives.Add(CanonicalizeDirectiveTokens(pwd));
-                        break;
-                }
+                case IfDirectiveTriviaSyntax ifd:
+                    activeIfStack.Push(CanonicalizeDirectiveTokens(ifd));
+                    break;
+                case ElifDirectiveTriviaSyntax elifd:
+                    if (activeIfStack.Count > 0) activeIfStack.Pop();
+                    activeIfStack.Push(CanonicalizeDirectiveTokens(elifd));
+                    break;
+                case ElseDirectiveTriviaSyntax:
+                    if (activeIfStack.Count > 0)
+                    {
+                        var prev = activeIfStack.Pop();
+                        activeIfStack.Push($"!({prev})");
+                    }
+                    else
+                    {
+                        activeIfStack.Push("#else");
+                    }
+                    break;
+                case EndIfDirectiveTriviaSyntax:
+                    if (activeIfStack.Count > 0) activeIfStack.Pop();
+                    break;
+                case PragmaWarningDirectiveTriviaSyntax pwd:
+                    pragmaDirectives.Add(CanonicalizeDirectiveTokens(pwd));
+                    break;
             }
+        }
 
-            sb.Append("nullable=").Append(nullableState).Append('\n');
-            if (activeIfStack.Count > 0)
-            {
-                sb.Append("if=").Append(string.Join(" && ", activeIfStack.Reverse())).Append('\n');
-            }
+        sb.Append("nullable=").Append(nullableState).Append('\n');
+        if (activeIfStack.Count > 0)
+        {
+            sb.Append("if=").Append(string.Join(" && ", activeIfStack.Reverse())).Append('\n');
+        }
 
-            if (pragmaDirectives.Count > 0)
-            {
-                sb.Append("pragma=").Append(string.Join(";", pragmaDirectives)).Append('\n');
-            }
+        if (pragmaDirectives.Count > 0)
+        {
+            sb.Append("pragma=").Append(string.Join(";", pragmaDirectives)).Append('\n');
         }
 
         return sb.ToString();
     }
 
-    public static string ExtractParseOptionsHeader(CSharpParseOptions parseOptions)
-    {
-        var symbols = parseOptions.PreprocessorSymbolNames.OrderBy(s => s, StringComparer.Ordinal);
-        return $"{CanonicalizerVersion}|lang={parseOptions.LanguageVersion}|syms={string.Join(",", symbols)}";
-    }
+    public static string ExtractParseOptionsHeader(CSharpParseOptions parseOptions) =>
+        GetCachedParseOptions(parseOptions).ParseOptionsHeader;
+
+    private static CachedParseOptionsStrings GetCachedParseOptions(CSharpParseOptions parseOptions) =>
+        ParseOptionsCache.GetValue(parseOptions, static opts =>
+        {
+            var syms = string.Join(",", opts.PreprocessorSymbolNames.OrderBy(s => s, StringComparer.Ordinal));
+            var prefix = $"ver={CanonicalizerVersion}\nlang={opts.LanguageVersion}\nsyms={syms}\n";
+            var header = $"{CanonicalizerVersion}|lang={opts.LanguageVersion}|syms={syms}";
+            return new CachedParseOptionsStrings(prefix, header);
+        });
+
+    private static IReadOnlyList<DirectiveTriviaSyntax> GetTreeDirectives(SyntaxTree tree) =>
+        TreeDirectivesCache.GetValue(tree, static t =>
+        {
+            if (t.GetRoot() is not CompilationUnitSyntax root || !root.ContainsDirectives)
+            {
+                return [];
+            }
+
+            var list = new List<DirectiveTriviaSyntax>();
+            for (var directive = root.GetFirstDirective(); directive is not null; directive = directive.GetNextDirective())
+            {
+                if (directive is NullableDirectiveTriviaSyntax
+                    or IfDirectiveTriviaSyntax
+                    or ElifDirectiveTriviaSyntax
+                    or ElseDirectiveTriviaSyntax
+                    or EndIfDirectiveTriviaSyntax
+                    or PragmaWarningDirectiveTriviaSyntax)
+                {
+                    list.Add(directive);
+                }
+            }
+
+            return list.Count == 0 ? [] : list;
+        });
 
     public static bool IsDocCommentTrivia(SyntaxTrivia trivia) =>
         trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) ||

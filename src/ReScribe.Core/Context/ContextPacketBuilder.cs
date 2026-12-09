@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -28,6 +30,32 @@ public sealed record ContextPacketOptions(
 /// </summary>
 public sealed class ContextPacketBuilder
 {
+    private static readonly ConditionalWeakTable<Compilation, CompilationContextCache> CompilationCaches = new();
+
+    private sealed class CompilationContextCache
+    {
+        public HashSet<SyntaxTree> SyntaxTrees { get; }
+        public ConcurrentDictionary<SyntaxTree, bool> IsTreeGenerated { get; } = new();
+        public ConcurrentDictionary<SyntaxTree, SemanticModel> SemanticModels { get; } = new();
+        public ConcurrentDictionary<ISymbol, Lazy<(bool HasDoc, string RawXml, string CanonicalXml)>> SymbolDocs { get; } =
+            new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<IAssemblySymbol, object> ExternalDocLocks { get; } =
+            new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<ISymbol, Lazy<ExpandedCallee?>> CalleeExpansions { get; } =
+            new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<INamedTypeSymbol, (string HeaderText, string HeaderDepEntry)> ContainingTypeHeaders { get; } =
+            new(SymbolEqualityComparer.Default);
+        public ConcurrentDictionary<SyntaxNode, IReadOnlyList<ISymbol>> DirectCalleesByNode { get; } = new();
+
+        public CompilationContextCache(Compilation compilation)
+        {
+            SyntaxTrees = new HashSet<SyntaxTree>(compilation.SyntaxTrees);
+        }
+    }
+
+    private static CompilationContextCache GetCache(Compilation compilation) =>
+        CompilationCaches.GetValue(compilation, static c => new CompilationContextCache(c));
+
     private static readonly SymbolDisplayFormat SignatureDisplayFormat = new(
         globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Omitted,
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
@@ -61,6 +89,7 @@ public sealed class ContextPacketBuilder
         ArgumentNullException.ThrowIfNull(compilation);
 
         var opts = options ?? ContextPacketOptions.Default;
+        var cache = GetCache(compilation);
         var parseOptions = (CSharpParseOptions)target.DeclarationNode.SyntaxTree.Options;
 
         var canonicalTargetCode = CodeCanonicalizer.ComputeHash(
@@ -119,6 +148,7 @@ public sealed class ContextPacketBuilder
                 semanticModel,
                 containingType,
                 compilation,
+                cache,
                 cancellationToken);
 
             payload.AppendLine();
@@ -134,7 +164,7 @@ public sealed class ContextPacketBuilder
         }
 
         // 3. Inherited contract block (override or interface implementation).
-        var inheritedSection = BuildInheritedContractSection(target.Symbol, compilation);
+        var inheritedSection = BuildInheritedContractSection(target.Symbol, compilation, cache);
         if (inheritedSection is not null)
         {
             payload.AppendLine();
@@ -177,7 +207,7 @@ public sealed class ContextPacketBuilder
             var (callee, depth) = queue.Dequeue();
             var calleeKey = GetStableSymbolKey(callee);
 
-            var expanded = ClassifyAndFormatCallee(callee, compilation);
+            var expanded = ClassifyAndFormatCalleeCached(callee, compilation, cache);
             if (expanded is null)
             {
                 continue;
@@ -202,10 +232,13 @@ public sealed class ContextPacketBuilder
             if (expanded.ShouldRecurse && depth < opts.MaxDepth && expanded.SourceNode is not null)
             {
                 var calleeTree = expanded.SourceNode.SyntaxTree;
-                if (compilation.SyntaxTrees.Contains(calleeTree))
+                if (cache.SyntaxTrees.Contains(calleeTree))
                 {
-                    var calleeModel = compilation.GetSemanticModel(calleeTree);
-                    foreach (var nextCallee in CollectDirectCallees(expanded.SourceNode, calleeModel, callee, cancellationToken))
+                    var calleeModel = cache.SemanticModels.GetOrAdd(calleeTree, t => compilation.GetSemanticModel(t));
+                    var nextCallees = cache.DirectCalleesByNode.GetOrAdd(
+                        expanded.SourceNode,
+                        node => CollectDirectCallees(node, calleeModel, callee, cancellationToken));
+                    foreach (var nextCallee in nextCallees)
                     {
                         var nextKey = GetStableSymbolKey(nextCallee);
                         if (visited.Add(nextKey))
@@ -250,11 +283,17 @@ public sealed class ContextPacketBuilder
             SemanticModel semanticModel,
             INamedTypeSymbol containingType,
             Compilation compilation,
+            CompilationContextCache cache,
             CancellationToken cancellationToken)
     {
-        var typeHeader = FormatContainingTypeHeader(containingType);
-        var typeDocId = containingType.GetDocumentationCommentId() ?? containingType.ToDisplayString();
-        var headerDepEntry = $"TYPE_HEADER:{typeDocId}:{typeHeader}";
+        var (typeHeader, headerDepEntry) = cache.ContainingTypeHeaders.GetOrAdd(
+            containingType,
+            static t =>
+            {
+                var hdr = FormatContainingTypeHeader(t);
+                var docId = t.GetDocumentationCommentId() ?? t.ToDisplayString();
+                return (hdr, $"TYPE_HEADER:{docId}:{hdr}");
+            });
 
         // Find ONLY fields and properties of containingType referenced within memberNode.
         var usedMembers = new Dictionary<string, ISymbol>(StringComparer.Ordinal);
@@ -314,12 +353,12 @@ public sealed class ContextPacketBuilder
             {
                 var ctorNode = ctor.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken);
                 if (ctorNode is not ConstructorDeclarationSyntax ctorDecl ||
-                    !compilation.SyntaxTrees.Contains(ctorDecl.SyntaxTree))
+                    !cache.SyntaxTrees.Contains(ctorDecl.SyntaxTree))
                 {
                     continue;
                 }
 
-                var ctorModel = compilation.GetSemanticModel(ctorDecl.SyntaxTree);
+                var ctorModel = cache.SemanticModels.GetOrAdd(ctorDecl.SyntaxTree, t => compilation.GetSemanticModel(t));
                 if (!ConstructorAssignsAnyField(ctorDecl, ctorModel, uninitializedFields, cancellationToken))
                 {
                     continue;
@@ -446,7 +485,8 @@ public sealed class ContextPacketBuilder
 
     private static (string PromptText, string CanonicalDepEntry)? BuildInheritedContractSection(
         ISymbol memberSymbol,
-        Compilation compilation)
+        Compilation compilation,
+        CompilationContextCache cache)
     {
         var (status, target, _, _) = InheritDocResolver.FindImplicitTargets(memberSymbol);
         if (status != InheritDocStatus.Resolved || target is null)
@@ -455,7 +495,7 @@ public sealed class ContextPacketBuilder
         }
 
         var targetDocId = GetStableSymbolKey(target);
-        var (hasDoc, rawXml, canonicalXml) = GetSymbolDocumentation(target, compilation);
+        var (hasDoc, rawXml, canonicalXml) = GetSymbolDocumentationCached(target, compilation, cache);
         if (!hasDoc)
         {
             return null;
@@ -566,6 +606,12 @@ public sealed class ContextPacketBuilder
 
                 case IdentifierNameSyntax identifier:
                 {
+                    // Skip RHS identifier of MemberAccessExpression (a.B), already handled by MemberAccessExpressionSyntax.
+                    if (identifier.Parent is MemberAccessExpressionSyntax ma && ReferenceEquals(ma.Name, identifier))
+                    {
+                        break;
+                    }
+
                     // Captures method groups (e.g. Select(Normalize)), same-class property reads, and unqualified calls.
                     var sym = semanticModel.GetSymbolInfo(identifier, cancellationToken).Symbol;
                     if (sym is IPropertySymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
@@ -634,7 +680,18 @@ public sealed class ContextPacketBuilder
         };
     }
 
-    private static ExpandedCallee? ClassifyAndFormatCallee(ISymbol callee, Compilation compilation)
+    private static ExpandedCallee? ClassifyAndFormatCalleeCached(
+        ISymbol callee,
+        Compilation compilation,
+        CompilationContextCache cache) =>
+        cache.CalleeExpansions.GetOrAdd(
+            callee,
+            s => new Lazy<ExpandedCallee?>(() => ClassifyAndFormatCallee(s, compilation, cache), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+
+    private static ExpandedCallee? ClassifyAndFormatCallee(
+        ISymbol callee,
+        Compilation compilation,
+        CompilationContextCache cache)
     {
         var docId = GetStableSymbolKey(callee);
         var signature = callee.ToDisplayString(SignatureDisplayFormat);
@@ -651,7 +708,7 @@ public sealed class ContextPacketBuilder
         // same-repo helpers, documented contracts, and opaque third-party dependencies.
         if (!callee.Locations.Any(l => l.IsInSource))
         {
-            var (hasExtDoc, extRawXml, extCanonXml) = GetSymbolDocumentation(callee, compilation);
+            var (hasExtDoc, extRawXml, extCanonXml) = GetSymbolDocumentationCached(callee, compilation, cache);
             if (!hasExtDoc && IsCoreBclNamespace(callee.ContainingNamespace))
             {
                 return null;
@@ -669,7 +726,7 @@ public sealed class ContextPacketBuilder
         // 3. In-solution interface or abstract declaration -> declaration + doc only (opaque dispatch).
         if (callee.IsAbstract || callee.ContainingType?.TypeKind == TypeKind.Interface)
         {
-            var (hasDoc, rawXml, canonXml) = GetSymbolDocumentation(callee, compilation);
+            var (hasDoc, rawXml, canonXml) = GetSymbolDocumentationCached(callee, compilation, cache);
             var prompt = hasDoc
                 ? $"[interface/abstract documented] {signature}\n{rawXml}"
                 : $"[interface/abstract] {signature}";
@@ -678,9 +735,9 @@ public sealed class ContextPacketBuilder
         }
 
         // 4. Source-generated callee (*.g.cs / [GeneratedCode]) -> declaration + attributes + doc ONLY (never generated body!).
-        if (IsSourceGeneratedCallee(callee, compilation, out var readableDeclForGen))
+        if (IsSourceGeneratedCallee(callee, compilation, cache, out var readableDeclForGen))
         {
-            var (hasGenDoc, genRawXml, genCanonXml) = GetSymbolDocumentation(callee, compilation);
+            var (hasGenDoc, genRawXml, genCanonXml) = GetSymbolDocumentationCached(callee, compilation, cache);
             var header = readableDeclForGen is not null
                 ? FormatSignatureAndAttributesOnly(readableDeclForGen, signature)
                 : signature;
@@ -697,7 +754,7 @@ public sealed class ContextPacketBuilder
 
         if (callee is IPropertySymbol && implDecl is PropertyDeclarationSyntax propSyntax && IsAutoProperty(propSyntax))
         {
-            var (hasPropDoc, propRawXml, propCanonXml) = GetSymbolDocumentation(callee, compilation);
+            var (hasPropDoc, propRawXml, propCanonXml) = GetSymbolDocumentationCached(callee, compilation, cache);
             var declText = NormalizeBlockText(FormatDeclarationWithoutLeadingDoc(propSyntax));
             var parseOpts = (CSharpParseOptions)propSyntax.SyntaxTree.Options;
             var codeHash = CodeCanonicalizer.ComputeHash(propSyntax, parseOpts, includeOrdinaryComments: false);
@@ -709,7 +766,7 @@ public sealed class ContextPacketBuilder
         }
 
         // 6. Documented in-solution member -> signature + XML doc ONLY (NEVER body, NEVER recurse -> early cutoff!).
-        var (isDocumented, docRawXml, docCanonicalXml) = GetSymbolDocumentation(callee, compilation);
+        var (isDocumented, docRawXml, docCanonicalXml) = GetSymbolDocumentationCached(callee, compilation, cache);
         if (isDocumented)
         {
             var prompt = $"[documented callee] {signature}\n{docRawXml}";
@@ -749,6 +806,7 @@ public sealed class ContextPacketBuilder
     private static bool IsSourceGeneratedCallee(
         ISymbol callee,
         Compilation compilation,
+        CompilationContextCache cache,
         out SyntaxNode? nonGeneratedDefiningDecl)
     {
         nonGeneratedDefiningDecl = null;
@@ -758,7 +816,7 @@ public sealed class ContextPacketBuilder
         if (callee is IMethodSymbol { PartialImplementationPart: { } implPart } method)
         {
             var implSyntax = implPart.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
-            if (implSyntax is not null && IsTreeGenerated(implSyntax.SyntaxTree, compilation))
+            if (implSyntax is not null && IsTreeGenerated(implSyntax.SyntaxTree, compilation, cache))
             {
                 nonGeneratedDefiningDecl = (method.PartialDefinitionPart ?? method)
                     .DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
@@ -769,7 +827,7 @@ public sealed class ContextPacketBuilder
         if (callee is IPropertySymbol { PartialImplementationPart: { } propImpl } prop)
         {
             var implSyntax = propImpl.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
-            if (implSyntax is not null && IsTreeGenerated(implSyntax.SyntaxTree, compilation))
+            if (implSyntax is not null && IsTreeGenerated(implSyntax.SyntaxTree, compilation, cache))
             {
                 nonGeneratedDefiningDecl = (prop.PartialDefinitionPart ?? prop)
                     .DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
@@ -788,7 +846,7 @@ public sealed class ContextPacketBuilder
         foreach (var sr in refs)
         {
             var node = sr.GetSyntax();
-            var isGen = IsTreeGenerated(node.SyntaxTree, compilation) ||
+            var isGen = IsTreeGenerated(node.SyntaxTree, compilation, cache) ||
                         GeneratedCodeDetector.IsGeneratedMemberInTree(callee, node.SyntaxTree);
             if (!isGen)
             {
@@ -800,15 +858,17 @@ public sealed class ContextPacketBuilder
         return allGenerated;
     }
 
-    private static bool IsTreeGenerated(SyntaxTree tree, Compilation compilation)
-    {
-        if (!compilation.SyntaxTrees.Contains(tree))
+    private static bool IsTreeGenerated(SyntaxTree tree, Compilation compilation, CompilationContextCache cache) =>
+        cache.IsTreeGenerated.GetOrAdd(tree, t =>
         {
-            return GeneratedCodeDetector.IsAutoGeneratedTree(tree, semanticModel: null);
-        }
+            if (!cache.SyntaxTrees.Contains(t))
+            {
+                return GeneratedCodeDetector.IsAutoGeneratedTree(t, semanticModel: null);
+            }
 
-        return GeneratedCodeDetector.IsAutoGeneratedTree(tree, compilation.GetSemanticModel(tree));
-    }
+            var model = cache.SemanticModels.GetOrAdd(t, st => compilation.GetSemanticModel(st));
+            return GeneratedCodeDetector.IsAutoGeneratedTree(t, model);
+        });
 
     private static SyntaxNode? GetImplementationDeclarationNode(ISymbol symbol, Compilation compilation)
     {
@@ -845,9 +905,20 @@ public sealed class ContextPacketBuilder
         return prop.AccessorList.Accessors.All(a => a.Body is null && a.ExpressionBody is null);
     }
 
+    private static (bool HasDoc, string RawXml, string CanonicalXml) GetSymbolDocumentationCached(
+        ISymbol symbol,
+        Compilation compilation,
+        CompilationContextCache cache) =>
+        cache.SymbolDocs.GetOrAdd(
+            symbol,
+            s => new Lazy<(bool, string, string)>(
+                () => GetSymbolDocumentation(s, compilation, cache),
+                LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+
     private static (bool HasDoc, string RawXml, string CanonicalXml) GetSymbolDocumentation(
         ISymbol symbol,
-        Compilation compilation)
+        Compilation compilation,
+        CompilationContextCache cache)
     {
         if (symbol.Locations.Any(l => l.IsInSource))
         {
@@ -863,7 +934,22 @@ public sealed class ContextPacketBuilder
             }
         }
 
-        var xml = symbol.GetDocumentationCommentXml(expandIncludes: true);
+        // Serialize initial external XML doc loading per metadata assembly so parallel workers
+        // never thundering-herd Roslyn's XmlDocumentationProvider on multi-megabyte BCL .xml files.
+        string? xml;
+        if (!symbol.Locations.Any(l => l.IsInSource) && symbol.ContainingAssembly is { } asm)
+        {
+            var asmLock = cache.ExternalDocLocks.GetOrAdd(asm, static _ => new object());
+            lock (asmLock)
+            {
+                xml = symbol.GetDocumentationCommentXml(expandIncludes: true);
+            }
+        }
+        else
+        {
+            xml = symbol.GetDocumentationCommentXml(expandIncludes: true);
+        }
+
         if (!string.IsNullOrWhiteSpace(xml))
         {
             var canon = XmlDocCanonicalizer.CanonicalizeRawXml(xml);

@@ -139,11 +139,17 @@ public sealed class MsBuildWorkspaceLoader
             // Resolve selected files -> (Document, Project).
             var targetDocEntries = ResolveTargetDocuments(plan, solution, selectedProjectsByPath, warnings);
 
-            // Compile each target project once and verify health.
+            // Compile each target project once (in parallel across projects) and verify health.
             var compilations = new Dictionary<ProjectId, Compilation>();
-            var docsByProject = targetDocEntries.GroupBy(x => x.Project.Id);
+            var docsByProject = targetDocEntries.GroupBy(x => x.Project.Id).ToList();
 
-            foreach (var group in docsByProject)
+            List<string> diagSnapshot;
+            lock (workspaceDiagnostics)
+            {
+                diagSnapshot = [.. workspaceDiagnostics];
+            }
+
+            var compiledProjects = await Task.WhenAll(docsByProject.Select(async group =>
             {
                 var project = group.First().Project;
                 var compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false)
@@ -161,14 +167,13 @@ public sealed class MsBuildWorkspaceLoader
                     }
                 }
 
-                List<string> diagSnapshot;
-                lock (workspaceDiagnostics)
-                {
-                    diagSnapshot = [.. workspaceDiagnostics];
-                }
-
                 _healthVerifier.VerifyTargetProjectHealth(project, compilation, trees, diagSnapshot);
-                compilations[project.Id] = compilation;
+                return (project.Id, Compilation: compilation);
+            })).ConfigureAwait(false);
+
+            foreach (var (projId, compilation) in compiledProjects)
+            {
+                compilations[projId] = compilation;
             }
 
             // On full-solution runs, warn about unrelated broken sibling projects without failing healthy targets.
