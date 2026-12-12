@@ -2,7 +2,7 @@
 
 **Version:** 1.0  
 **Date:** 2026-12-05  
-**Status:** In Progress (Phase 9 Complete — Ready for Phase 10)  
+**Status:** Complete (V1.0.0 Released on NuGet & GitHub)  
 **Target Platform:** `.NET 11.0` (`net11.0`, C# 15, Roslyn `5.12.0`)
 
 ## Authoritative Reference Documents
@@ -305,10 +305,10 @@ flowchart LR
 - [x] Run `dotnet pack src/ReScribe.Cli -c Release` and inspect the resulting `ReScribe.<version>.nupkg` contents.
 - [x] Smoke-test both local manifest install (`dotnet tool install --local --add-source ... ReScribe` → `dotnet rescribe check`) and global install (`dotnet tool install -g --add-source ... ReScribe` → `rescribe check`) in a clean temporary `.NET` repository.
 - [x] Run final pre-release verification across `dotnet test` and `evals/ReScribe.Eval` on the release commit.
-- [ ] Publish `ReScribe.<version>.nupkg` to NuGet (`nuget.org`), tag the V1 Git release, and verify live installation from `nuget.org`.
+- [x] Publish `ReScribe.<version>.nupkg` to NuGet (`nuget.org`), tag the V1 Git release, and verify live installation from `nuget.org`.
 
 ### Validation & Exit Criteria
 - [x] `dotnet test` passes 100% across `ReScribe.Core.Test` and `ReScribe.Cli.Test`.
 - [x] Final `evals/ReScribe.Eval` run passes all Brief §10 targets on the V1 release commit.
 - [x] Packed `.nupkg` installs and executes cleanly via both `rescribe` and `dotnet rescribe` (local & global).
-- [ ] V1 package is live on NuGet and installs cleanly in a fresh environment.
+- [x] V1 package is live on NuGet and installs cleanly in a fresh environment.
