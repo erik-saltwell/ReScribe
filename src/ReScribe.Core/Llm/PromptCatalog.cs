@@ -6,14 +6,23 @@ using ReScribe.Core.Roslyn;
 namespace ReScribe.Core.Llm;
 
 /// <summary>
-/// Versioned static leading system prompts (maximizing provider KV prefix caching) and variable
-/// user prompt builders, seeded from Spike 14/16 and tuned against the Phase 6 Problem 2 eval suite.
+/// Provides the prompt version identifier, quality rubric and contrasting examples text, and the generation and analysis system prompts plus user prompt builders used to request XML documentation from the language model.
 /// </summary>
 public static class PromptCatalog
 {
-    public const string CurrentPromptVersion = "prompt-v3";
+    /// <summary>
+    /// Identifies the version of the prompt set used by <see cref="PromptCatalog"/> when building LLM requests, with the value <c>prompt-v5</c>.
+    /// </summary>
+    public const string CurrentPromptVersion = "prompt-v5";
 
+    /// <summary>
+    /// Contains the quality rubric text, including the contract-worthiness trade-off and the five binary PASS/FAIL documentation dimensions, that is embedded in LLM prompts used by ReScribe to generate XML documentation.
+    /// </summary>
     public const string QualityRubricText = """
+        Core Trade-Off (Contract-Worthiness Frontier):
+        Optimize for maximum caller and black-box test utility at minimum length and brittleness.
+        Every specific claim you write becomes a contract that ReScribe will later enforce and flag for review if the code changes. Include a detail only when its value to a caller or test justifies the length and future maintenance cost; prefer omitting an incidental detail over writing a fragile one.
+
         ReScribe V1 Documentation Quality Rubric (5 binary PASS/FAIL dimensions):
         1. no_impl_leakage (Observable Behavior Only & Refactor Stability):
            Describe WHAT the member accomplishes, returns, mutates, throws, or triggers externally — NEVER HOW it is implemented.
@@ -21,22 +30,20 @@ public static class PromptCatalog
            A clean behavior-preserving refactor must leave every sentence accurate.
         2. no_filler (Non-Redundant Concision):
            Every sentence and tag must add contract value not already obvious from names/types.
-           FORBIDDEN: hollow signature restatements ("Gets the user.", "The items.", "Initializes a new instance of..."), boilerplate ("A task representing the asynchronous operation.", "A task that represents the asynchronous operation...", "This method is responsible for..."), or repeating identical prose across summary and param/returns.
-           Keep <summary> dense and concise (1-3 crisp sentences).
+           FORBIDDEN: hollow signature restatements ("Gets the user.", "The items.", "Initializes a new instance of..."), boilerplate ("A task representing the asynchronous operation.", "A task that represents the asynchronous operation...", "This method is responsible for..."), C# record equality boilerplate ("Equality is value-based across all members", "Instances compare by value" — which is also inaccurate when a record holds collection properties), negative meta-commentary ("No exception is thrown directly; callee exceptions propagate", "no explicit null guard is present", "NullReferenceException is not documented"), or repeating identical prose across summary and param/returns.
+           Keep <summary> dense and concise: 1–2 crisp sentences for most members (3 max only for genuinely complex contracts). Let <param> and <returns> carry parameter-specific constraints rather than duplicating them in <summary>.
            For constructors, start with "Creates..." (NEVER "Initializes a new instance...").
         3. evidence_grounded (Evidence-Grounded Accuracy):
            Every behavioral claim must be strictly backed by visible code, initializing constructors, `[undocumented callee]` private helpers, and `[documented callee]` / `INHERITED CONTRACT` XML docs.
-           ZERO factual errors and ZERO invented guarantees (never claim thread-safety, retries, persistence, sorting, or exceptions unless explicitly evidenced in visible code).
+           ZERO factual errors and ZERO invented guarantees (never claim thread-safety, retries, persistence, sorting, numeric range bounds like `[0.0, 1.0]`, or exceptions unless explicitly evidenced in visible code).
+           CRITICAL exception rule: ONLY claim a member throws `ArgumentNullException`, `ArgumentException`, `ArgumentOutOfRangeException`, or any other exception if you see an explicit `throw` / `ThrowIfNull*` guard in the member or a visible helper/callee. NEVER infer `ArgumentNullException` merely from non-nullable C# parameter types, and NEVER document unguarded runtime crashes such as `NullReferenceException` (simply omit them without mentioning their absence).
            Trace EVERY `[undocumented callee]` helper body and `[documented callee]` contract in `REFERENCED DEPENDENCIES` before writing — do NOT guess what a helper does from its name alone.
            For opaque/undocumented injected interfaces or `[omitted for context budget]` callees, describe only what is visibly delegated without guessing hidden behavior.
         4. testable_contract (Black-Box Contract & Testability):
-           Concrete enough for a caller or coding agent to use and write black-box unit tests WITHOUT reading the body.
-           MUST explicitly document EVERY caller-observable contract detail visible in code/helpers/callees:
-           - All explicitly thrown exception types AND their exact trigger conditions (state in `<summary>` or `<param>` because `<exception>` tags are not emitted by default), e.g., `Throws <see cref="ArgumentNullException"/> if <paramref name="x"/> is <see langword="null"/>.`
-           - Exact bounds and inclusivity (inclusive `[a, b]` vs. exclusive `<`, clamping min/max, default fallback values, zero/empty/null/miss/unset behavior).
-           - Case sensitivity / culture (e.g., case-insensitive / invariant lowercase / ordinal sort / ordinal comparison), trimming/whitespace rules, deduplication, ordering, rounding modes, check-digit/format formulas, alias resolution hops, durations/expiries.
-           - Observable state mutations (updated properties/counters, deleted/cleared entries, events published), cancellation forwarding/checking, and thread-safety when visibly synchronized.
-           Avoid vague hand-waving ("Processes the input", "Handles timeout", "normalizes it").
+           Concrete enough for a caller or coding agent to use and write meaningful black-box unit tests WITHOUT reading the body, calibrated to the member's role:
+           - For domain and algorithmic members (validators, parsers, math, collection transforms, boundary logic): document material contract rules actually present in visible code/helpers/callees — explicit guarded/thrown exception types and their trigger conditions (in `<summary>` or `<param>` since `<exception>` tags are not emitted by default), exact bounds/inclusivity/clamping/fallback values, non-obvious case/culture/trimming/deduplication/ordering/rounding rules, and observable state mutations, cancellation handling, or synchronization.
+           - For orchestration, wiring, builder, and CLI/plumbing members: state the member's purpose, key inputs/outputs, and material failure modes at a high level — do NOT enumerate every branch, literal formatting token, probe order, or pass-through delegation chain.
+           Avoid both vague hand-waving ("Processes the input", "Handles timeout", "normalizes it") and exhaustive step-by-step code narration.
         5. csharp_xml_conventions (C# Member-Kind & XML Conventions):
            Valid XML fragments only (NO markdown backticks; use <paramref name="..."/>, <typeparamref name="..."/>, <see cref="..."/>, <see langword="null"/>/<see langword="true"/>/<see langword="false"/>, <c>...</c>).
            NEVER put literal numbers/strings like `0.0` or `42` inside `<see langword="..."/>` (use `<c>0.0</c>` instead).
@@ -47,6 +54,9 @@ public static class PromptCatalog
            Use third-person singular indicative for methods ("Returns...", "Deletes...", "Creates...").
         """;
 
+    /// <summary>
+    /// Provides the static prompt text that illustrates good and bad XML documentation summaries, covering exception-trigger wording, <c>Task</c> return omission, boundary parameter contracts, and orchestration method phrasing.
+    /// </summary>
     public const string ContrastingExamplesText = """
         Contrasting Good vs. Bad Examples:
 
@@ -56,13 +66,13 @@ public static class PromptCatalog
         GOOD:
         <summary>Trims whitespace, converts entries to lowercase using invariant culture, ignores <see langword="null"/> or whitespace-only entries, deduplicates case-insensitively, and returns tags sorted in ascending ordinal order. Throws <see cref="ArgumentNullException"/> if <paramref name="rawTags"/> is <see langword="null"/>.</summary>
 
-        Example 2 (Opaque async Task dispatcher):
+        Example 2 (Opaque async Task dispatcher without explicit null guard):
         BAD:
-        <summary>Validates and reliably persists the audit entry with retries.</summary>
+        <summary>Validates and reliably persists the audit entry with retries. Throws <see cref="ArgumentNullException"/> if <paramref name="entry"/> is <see langword="null"/>.</summary>
         <returns>A task representing the asynchronous operation.</returns>
         GOOD:
-        <summary>Forwards <paramref name="entry"/> to the configured audit sink and increments <see cref="DispatchedCount"/> after the write completes. Throws <see cref="ArgumentNullException"/> if <paramref name="entry"/> is <see langword="null"/>.</summary>
-        (no <returns> section because bare Task has no result value)
+        <summary>Forwards <paramref name="entry"/> to the configured audit sink and increments <see cref="DispatchedCount"/> after the write completes.</summary>
+        (no <returns> section because bare Task has no result value, and no invented ArgumentNullException when no guard exists)
 
         Example 3 (Boundary method):
         BAD:
@@ -72,8 +82,17 @@ public static class PromptCatalog
         <param name="end">The end.</param>
         GOOD:
         <summary>Returns a new list containing the elements from <paramref name="start"/> through <paramref name="end"/> inclusive without modifying <paramref name="items"/>. Throws <see cref="ArgumentNullException"/> if <paramref name="items"/> is <see langword="null"/>, or <see cref="ArgumentOutOfRangeException"/> if <paramref name="start"/> is negative, <paramref name="end"/> is less than <paramref name="start"/>, or <paramref name="end"/> is greater than or equal to <paramref name="items"/>.Count.</summary>
+
+        Example 4 (Orchestration / builder method — avoid exhaustive narration & negative meta-commentary):
+        BAD:
+        <summary>Builds the analysis user prompt for <paramref name="member"/>, listing expected type parameter and parameter names, whether returns and value sections are allowed, whether returns are required under policy, and whether structural findings are present, followed by the payload of <paramref name="packet"/>. Empty lists are rendered as <c>(none)</c>, and the findings flag is <c>YES</c> only when non-empty. No exception is thrown directly; callee exceptions propagate.</summary>
+        GOOD:
+        <summary>Builds the analysis user prompt for <paramref name="member"/> by combining its applicable section requirements and structural-finding status with the context payload from <paramref name="packet"/>.</summary>
         """;
 
+    /// <summary>
+    /// Gets the system prompt text that instructs the language model to generate XML documentation for a single undocumented C# member, including the quality rubric, contrasting good and bad examples, and output rules.
+    /// </summary>
     public static string GenerateDocSystemPrompt { get; } = $"""
         You are ReScribe, a precision C# XML documentation generator for developers and coding agents.
         Generate concise, high-density, testable XML documentation for the single undocumented target C# member in the provided context.
@@ -86,11 +105,14 @@ public static class PromptCatalog
         - Return strictly valid JSON matching the schema (`sections` array and `use_inheritdoc` boolean).
         - Set `use_inheritdoc: true` (and `sections: []`) ONLY when the member overrides a base member or implements a single interface member with documented contract and does NOT materially specialize or add behavior beyond that inherited contract.
         - Otherwise set `use_inheritdoc: false` and emit ONLY the required/applicable sections listed in the user prompt.
-        - Pack concrete, testable contract details concisely into `<summary>`, `<param>`, `<typeparam>`, and `<returns>` (no filler, no implementation details, all thrown exceptions + bounds + edge cases stated).
+        - Put the member's purpose and top-level contract in `<summary>` (1–2 crisp sentences for most members), and place parameter-specific constraints or return semantics in `<param>`, `<typeparam>`, and `<returns>` without duplicating them. Include only contract-worthy details (no filler, no implementation details, no negative meta-commentary).
         - Do NOT include outer `<summary>`/`<param>`/`<returns>`/`<typeparam>`/`<value>` tags or `///` prefixes inside `content` — emit inner XML text and valid inline tags only (`<paramref name="..."/>`, `<typeparamref name="..."/>`, `<see cref="..."/>`, `<see langword="..."/>`, `<c>...</c>`).
         - Escape literal `<`, `>`, `&` in prose as `&lt;`, `&gt;`, `&amp;`.
         """;
 
+    /// <summary>
+    /// Provides the system prompt that instructs the language model to analyze existing managed XML documentation against visible C# code and propose only strictly necessary typed XML edits.
+    /// </summary>
     public static string AnalyzeDocSystemPrompt { get; } = """
         You are ReScribe, a precision C# XML documentation maintenance analyzer.
         Your job is to evaluate existing managed XML documentation on a target C# member against the visible code, initializing constructors, `[undocumented callee]` helpers, `[documented callee]` contracts, and `INHERITED CONTRACT`, judge every behavioral claim, and propose ONLY strictly necessary typed XML edits.
@@ -102,7 +124,7 @@ public static class PromptCatalog
            - Attribute each claim to the exact Roslyn `element_id` (`E0`, `E1`, ...) where it appears.
 
         2. **Evidence-First Verification (CRITICAL — check the code BEFORE setting `judgment`):**
-           - In `evidence`, FIRST trace the exact code expression(s) in the target member, initializing constructors, `[undocumented callee]` helper bodies, `[documented callee]` docs, and `INHERITED CONTRACT` that decide the claim.
+           - In `evidence`, FIRST trace the exact code expression(s) in the target member, initializing constructors, `[undocumented callee]` helper bodies, `[documented callee]` docs, and `INHERITED CONTRACT` that decide the claim. Keep each `evidence` entry concise (1-2 crisp sentences citing the exact deciding expression(s)).
            - Trace every operator, guard, and helper call carefully before deciding:
              - Verify boundary comparisons (`<` vs `<=`, `>` vs `>=`) and slice/length arithmetic (inclusive vs. exclusive ends, truncation plus suffix length).
              - Verify collection semantics (first-N vs. last-N retention, deduplication, ordering, case/culture normalization prior to lookup or insertion).
@@ -139,6 +161,18 @@ public static class PromptCatalog
         Return strictly valid JSON matching the schema (`claims` and `proposed_edits`).
         """;
 
+    /// <summary>
+    /// Builds the GENERATE_MISSING_DOC user prompt for <paramref name="member"/> by combining its required documentation sections, expected parameter names, and returns and value rules with the context payload from <paramref name="packet"/>.
+    /// </summary>
+    /// <param name="member">
+    /// The target member whose applicable documentation sections, expected parameter names, and effective section policies determine the prompt's requirements.
+    /// </param>
+    /// <param name="packet">
+    /// The context packet whose rendered prompt payload is appended after the requirements header.
+    /// </param>
+    /// <returns>
+    /// The complete prompt text, with the requirement header lines followed by the payload of <paramref name="packet"/>.
+    /// </returns>
     public static string BuildGenerateUserPrompt(TargetMember member, ContextPacket packet)
     {
         var applicability = ApplicabilityAnalyzer.Analyze(member.Symbol, member.DeclarationNode);
@@ -181,6 +215,18 @@ public static class PromptCatalog
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Builds the analysis user prompt for <paramref name="member"/> by combining its applicable documentation section requirements and structural-finding status with the context payload from <paramref name="packet"/>.
+    /// </summary>
+    /// <param name="member">
+    /// The target member whose documentation is analyzed; its symbol and declaration node determine the expected sections and parameter names.
+    /// </param>
+    /// <param name="packet">
+    /// The context packet whose <see cref="Models.ContextPacket.PromptPayload"/> text is appended to the end of the prompt.
+    /// </param>
+    /// <returns>
+    /// The assembled prompt text, with each requirement on its own line followed by the packet payload.
+    /// </returns>
     public static string BuildAnalyzeUserPrompt(TargetMember member, ContextPacket packet)
     {
         var applicability = ApplicabilityAnalyzer.Analyze(member.Symbol, member.DeclarationNode);
@@ -197,6 +243,13 @@ public static class PromptCatalog
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Builds a retry prompt that lists each entry in <paramref name="validationErrors"/> verbatim as a bullet and instructs the model to fix only those errors and return a strictly valid JSON object matching the schema.
+    /// </summary>
+    /// <param name="validationErrors">
+    /// The exact validation error messages from the previous response, each rendered on its own line in the prompt in enumeration order.
+    /// </param>
+    /// <returns>The prompt text containing the validation error list and correction instructions.</returns>
     public static string BuildTargetedValidationRetryPrompt(IReadOnlyList<string> validationErrors)
     {
         var sb = new StringBuilder();

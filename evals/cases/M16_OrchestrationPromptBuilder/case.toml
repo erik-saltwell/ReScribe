@@ -1,0 +1,15 @@
+id = "M16_OrchestrationPromptBuilder"
+kind = "triplet"
+category = "OrchestrationBuilder"
+member_name = "BuildPrompt"
+planted_defect = "Omits the context payload from the returned prompt."
+atomic_claims = [
+  "Builds the analysis user prompt for the target member by combining its applicable section requirements and structural-finding status with the context payload.",
+  "Includes the target member identifier and expected parameter names in the assembled prompt.",
+  "Appends the context payload text to the returned prompt.",
+]
+sanity_test = """
+var req = new EvalSubject.PromptRequest("M:Demo.Foo", new[] { "x" }, true, "PAYLOAD_BODY");
+var text = EvalSubject.PromptBuilder.BuildPrompt(req);
+if (!text.Contains("M:Demo.Foo") || !text.Contains("PAYLOAD_BODY")) throw new Exception("Prompt missing content");
+"""

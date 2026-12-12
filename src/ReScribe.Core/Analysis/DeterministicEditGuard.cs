@@ -4,29 +4,56 @@ using ReScribe.Core.Models;
 
 namespace ReScribe.Core.Analysis;
 
+/// <summary>
+/// Represents the result of evaluating a proposed documentation edit against the guard policy, indicating whether the edit is permitted and why.
+/// </summary>
+/// <param name="ProposedEdit">The documentation edit that was evaluated.</param>
+/// <param name="Allowed">
+/// <see langword="true"/> if the proposed edit is permitted to be applied; otherwise, <see langword="false"/>.
+/// </param>
+/// <param name="Category">The category assigned to the applied edit.</param>
+/// <param name="Reason">A text explanation of the guard decision.</param>
 public sealed record GuardedEditOutcome(
     ProposedDocEdit ProposedEdit,
     bool Allowed,
     AppliedEditCategory Category,
     string Reason);
 
+/// <summary>
+/// Represents the outcome of evaluating proposed span edits against edit guard rules, carrying the approved edits, the findings raised during evaluation, and the per-edit guard decisions.
+/// </summary>
+/// <param name="ApprovedEdits">The span edits that passed evaluation.</param>
+/// <param name="Findings">The findings raised during evaluation.</param>
+/// <param name="Decisions">The guard decision recorded for each evaluated edit.</param>
 public sealed record EditGuardEvaluation(
     IReadOnlyList<ApprovedSpanEdit> ApprovedEdits,
     IReadOnlyList<FindingItem> Findings,
     IReadOnlyList<GuardedEditOutcome> Decisions);
 
 /// <summary>
-/// Enforces Spike 16's load-bearing deterministic safety boundary (Functional Spec §8.5):
-/// 1. Unconditionally rejects edits targeting unknown or unmanaged (`ignore`/custom/structural) element IDs.
-/// 2. In default `update` (without `--allow-unsafe`), deterministically blocks ANY `update_section` or
-///    `remove_section` whose `target_element_id` holds a `Contradicted` claim — even if the LLM misclassified
-///    the edit as `safe_structural` or `safe_additive` (Spike 16 M06 fix!) — AND blocks `safe_additive`
-///    `add_section` edits on any member with an active `Contradicted` claim (Spike 16 Haiku M02 fix!).
-/// 3. Blocks any edit classified as `contract_change` unless `--allow-unsafe` is active.
-/// 4. Emits deterministic `RS1001` findings with `f-&lt;8hex&gt;` IDs for all unresolved `Contradicted` claims.
+/// Decides which proposed documentation edits for a member may be applied, withholding edits that are unsupported, unmanaged, no-op, contract changes, or that target contradicted elements unless <c>allowUnsafe</c> is <see langword="true"/>. Also produces RS1001 contradiction findings for Contradicted claims that are not resolved by an allowed edit.
 /// </summary>
 public sealed class DeterministicEditGuard
 {
+    /// <summary>
+    /// Evaluates the proposed edits and Contradicted claims in <paramref name="analysis"/> against the guard rules for <paramref name="member"/>, producing approved span edits, RS1001 contradicted-claim findings, and per-edit decisions. Throws <see cref="ArgumentNullException"/> if <paramref name="member"/> or <paramref name="analysis"/> is <see langword="null"/>, or <see cref="InvalidOperationException"/> if a proposed edit has an action other than add_section, update_section, or remove_section and is allowed by the guard rules. When <paramref name="isCheckOnly"/> is <see langword="true"/>, no edits are evaluated or approved, and only findings are produced.
+    /// </summary>
+    /// <param name="member">
+    /// The target member whose managed elements, effective section policies, and declaration location are used to evaluate edits.
+    /// </param>
+    /// <param name="analysis">The analysis response containing the proposed edits and claims to evaluate.</param>
+    /// <param name="allowUnsafe">
+    /// When <see langword="true"/>, permits edits classified as unsafe or targeting Contradicted elements to be approved; when <see langword="false"/>, those edits are withheld.
+    /// </param>
+    /// <param name="isCheckOnly">
+    /// When <see langword="true"/>, skips edit evaluation and approval, so only findings for contradicted claims are produced.
+    /// </param>
+    /// <param name="existingRunFindingIds">
+    /// Finding IDs already issued in the current run, used to ensure generated finding IDs are unique.
+    /// </param>
+    /// <returns>
+    /// An <see cref="EditGuardEvaluation"/> containing the approved span edits, RS1001 findings for unresolved Contradicted claims, and the guard decision for each proposed edit. When <paramref name="isCheckOnly"/> is <see langword="true"/>, the approved edits and decisions are empty.
+    /// </returns>
     public EditGuardEvaluation Evaluate(
         TargetMember member,
         AnalyzeDocResponse analysis,

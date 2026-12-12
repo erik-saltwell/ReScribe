@@ -6,21 +6,38 @@ using ReScribe.Core.Roslyn;
 
 namespace ReScribe.Core.Pipeline;
 
+/// <summary>
+/// Represents the outcome of a deterministic planning pass, containing the approved span edits, the structural findings resolved by those edits, and whether all findings were handled without model involvement.
+/// </summary>
+/// <param name="Edits">The approved span edits to apply, in the order supplied.</param>
+/// <param name="ResolvedFindings">
+/// The structural findings addressed deterministically by <paramref name="Edits"/>.
+/// </param>
+/// <param name="FullyHandledDeterministically">
+/// <see langword="true"/> if no findings remain for non-deterministic handling; otherwise <see langword="false"/>.
+/// </param>
 public sealed record DeterministicPlanResult(
     IReadOnlyList<ApprovedSpanEdit> Edits,
     IReadOnlySet<StructuralFinding> ResolvedFindings,
     bool FullyHandledDeterministically);
 
 /// <summary>
-/// Schedules deterministic, zero-LLM-call safe edits for `update` (Functional Spec §2.2):
-/// 1. Prohibited (`remove`) sections (`RS2002`) -> deterministic removal.
-/// 2. Unambiguous obsolete structural tags (`RS2003`: `&lt;returns&gt;` on void/property, `&lt;value&gt;` on non-property,
-///    orphaned `&lt;param&gt;`/`&lt;typeparam&gt;` when no rename ambiguity exists) -> deterministic removal.
-/// 3. Unambiguous `&lt;inheritdoc/&gt;` insertion on undocumented overrides/interface implementations with 1
-///    documented/external target and trivial non-branching/non-throwing body.
+/// Plans deterministic, non-LLM documentation edits for a <see cref="TargetMember"/> by removing prohibited or obsolete XML doc sections and inserting an <c>&lt;inheritdoc/&gt;</c> tag when a single documented inheritance target applies. Returns a <see cref="DeterministicPlanResult"/> containing the approved edits, the resolved structural findings, and whether the member needs no further semantic processing. Throws <see cref="ArgumentNullException"/> if <paramref name="member"/> or <paramref name="compilation"/> is <see langword="null"/>.
 /// </summary>
 public sealed class DeterministicEditPlanner
 {
+    /// <summary>
+    /// Computes the deterministic documentation edits for <paramref name="member"/> that need no model involvement, including removing sections configured with the remove policy and obsolete structural tags, and inserting an <c>inheritdoc</c> element when a single documented inheritance target applies. Throws <see cref="ArgumentNullException"/> if <paramref name="member"/> or <paramref name="compilation"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="member">
+    /// The target member whose documentation is planned. A member with malformed XML documentation yields no edits and is reported as fully handled.
+    /// </param>
+    /// <param name="compilation">
+    /// The compilation used to resolve inheritance targets for undocumented overrides and interface implementations.
+    /// </param>
+    /// <returns>
+    /// The planned approved span edits, the structural findings they resolve, and whether the member is fully handled without non-deterministic processing.
+    /// </returns>
     public DeterministicPlanResult Plan(TargetMember member, Compilation compilation)
     {
         ArgumentNullException.ThrowIfNull(member);

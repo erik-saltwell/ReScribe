@@ -15,8 +15,36 @@ using ReScribe.Core.Workspace;
 
 namespace ReScribe.Cli;
 
+/// <summary>
+/// Static entry point for the ReScribe command-line interface. Builds the <c>rescribe</c> root command with its <c>check</c>, <c>update</c>, <c>verify</c>, <c>accept</c>, <c>auth</c>, <c>clean</c>, <c>stats</c>, and <c>install-skill</c> subcommands, and runs parsed invocations via <see cref="RunAsync"/>, returning the process exit code.
+/// </summary>
 public static class CliApp
 {
+    /// <summary>
+    /// Builds the root <see cref="System.CommandLine.RootCommand"/> for the ReScribe CLI with the check, update, verify, accept, auth, clean, stats, and install-skill subcommands, each configured from the supplied or default settings.
+    /// </summary>
+    /// <param name="workingDirectory">
+    /// The workspace directory used by subcommands, resolved to a full path. Defaults to the current directory when <see langword="null"/>.
+    /// </param>
+    /// <param name="environmentReader">
+    /// The environment variable source used by subcommands. Defaults to the system environment reader when <see langword="null"/>.
+    /// </param>
+    /// <param name="chatClientOverride">
+    /// The chat client passed to the check, update, and verify subcommands. When <see langword="null"/>, each analysis command uses its default client.
+    /// </param>
+    /// <param name="userHomeOverride">
+    /// The user home directory used for credential storage and skill installation, overriding the default location.
+    /// </param>
+    /// <param name="isInteractiveStdout">
+    /// Overrides whether standard output is treated as interactive. When <see langword="null"/>, interactivity is inferred from whether output is redirected.
+    /// </param>
+    /// <param name="isInteractiveStderr">
+    /// Overrides whether standard error is treated as interactive. When <see langword="null"/>, interactivity is inferred from whether error output is redirected.
+    /// </param>
+    /// <param name="stdinOverride">
+    /// The text reader used by the auth subcommand for standard input. When <see langword="null"/>, the auth subcommand uses its default input.
+    /// </param>
+    /// <returns>The configured root command containing all ReScribe subcommands.</returns>
     public static RootCommand BuildRootCommand(
         string? workingDirectory = null,
         IEnvironmentReader? environmentReader = null,
@@ -62,6 +90,18 @@ public static class CliApp
             interactiveOut,
             interactiveErr));
 
+        root.Subcommands.Add(CreateAnalysisCommand(
+            "verify",
+            "Re-verify existing documentation against code (bypasses cache reads and updates cached findings).",
+            includeUpdateOnlyOptions: false,
+            effectiveWorkingDir,
+            effectiveEnv,
+            credentialsStore,
+            chatClientOverride,
+            userHomeOverride,
+            interactiveOut,
+            interactiveErr));
+
         root.Subcommands.Add(CreateAcceptCommand(effectiveWorkingDir, effectiveEnv));
         root.Subcommands.Add(CreateAuthCommand(effectiveEnv, credentialsStore, stdinOverride));
         root.Subcommands.Add(CreateCleanCommand(effectiveWorkingDir, effectiveEnv));
@@ -71,6 +111,39 @@ public static class CliApp
         return root;
     }
 
+    /// <summary>
+    /// Parses <paramref name="args"/> against the ReScribe root command and invokes the matched subcommand, returning its exit code. Parse errors are written to the error writer as <c>RS9001</c> diagnostics and yield exit code <c>2</c>. Null <paramref name="stdout"/> or <paramref name="stderr"/> default to <see cref="System.Console.Out"/> and <see cref="System.Console.Error"/>.
+    /// </summary>
+    /// <param name="args">The command-line arguments to parse.</param>
+    /// <param name="stdout">
+    /// The writer for standard output, or <see langword="null"/> to use <see cref="System.Console.Out"/>.
+    /// </param>
+    /// <param name="stderr">
+    /// The writer for error output, or <see langword="null"/> to use <see cref="System.Console.Error"/>.
+    /// </param>
+    /// <param name="cancellationToken">A token that cancels command invocation.</param>
+    /// <param name="workingDirectory">
+    /// The workspace directory passed to the root command, or <see langword="null"/> for the default.
+    /// </param>
+    /// <param name="environmentReader">
+    /// The environment variable source passed to the root command, or <see langword="null"/> for the default.
+    /// </param>
+    /// <param name="chatClientOverride">
+    /// The chat client used by analysis subcommands, or <see langword="null"/> for their defaults.
+    /// </param>
+    /// <param name="userHomeOverride">
+    /// The user home directory used for credentials and skill installation, or <see langword="null"/> for the default location.
+    /// </param>
+    /// <param name="isInteractiveStdout">
+    /// Overrides whether standard output is treated as interactive, or <see langword="null"/> to infer it from redirection.
+    /// </param>
+    /// <param name="isInteractiveStderr">
+    /// Overrides whether standard error is treated as interactive, or <see langword="null"/> to infer it from redirection.
+    /// </param>
+    /// <param name="stdinOverride">
+    /// The text reader used for standard input by the auth subcommand, or <see langword="null"/> for its default input.
+    /// </param>
+    /// <returns>The exit code of the invoked command, or <c>2</c> if parsing produced errors.</returns>
     public static async Task<int> RunAsync(
         string[] args,
         TextWriter? stdout = null,
@@ -144,9 +217,16 @@ public static class CliApp
             try
             {
                 var bound = options.Bind(name, parseResult);
-                var discoveryInputs = bound.Paths.Count == 0 && !string.IsNullOrWhiteSpace(bound.ProjectPath)
+                IReadOnlyList<string> effectivePaths = bound.Paths;
+                if (bound.Staged)
+                {
+                    effectivePaths = await ResolveStagedCSharpFilesAsync(workingDirectory, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                var discoveryInputs = effectivePaths.Count == 0 && !bound.Staged && !string.IsNullOrWhiteSpace(bound.ProjectPath)
                     ? [bound.ProjectPath]
-                    : bound.Paths;
+                    : effectivePaths;
 
                 var discoveryStartDir = ResolveDiscoveryStartDirectory(workingDirectory, discoveryInputs);
                 var resolver = ConfigResolver.Create(
@@ -175,7 +255,9 @@ public static class CliApp
                     bound.Verbosity);
 
                 var fileDiscovery = new FileDiscoveryService();
-                var files = fileDiscovery.DiscoverFiles(workingDirectory, discoveryInputs, resolver.ProjectConfig);
+                var files = bound.Staged && effectivePaths.Count == 0
+                    ? []
+                    : fileDiscovery.DiscoverFiles(workingDirectory, discoveryInputs, resolver.ProjectConfig);
 
                 if (bound.ShowSettings)
                 {
@@ -211,13 +293,26 @@ public static class CliApp
                 if (files.Count == 0)
                 {
                     resolver.ResolveBaseline();
+                    if (bound.Staged)
+                    {
+                        var emptyReport = new RunReport(
+                            SchemaVersion: RunReport.CurrentSchemaVersion,
+                            Command: name,
+                            Complete: true,
+                            Summary: new RunSummary(0, 0, 0, 0, 0, 0, 0, 0),
+                            Findings: [],
+                            Applied: [],
+                            Errors: []);
+                        ReportRenderer.Render(stdout, emptyReport, outputFormat, workingDirectory, bound.Quiet, color);
+                        return emptyReport.ComputeExitCode(bound.ExitZero);
+                    }
                 }
 
                 progress.ReportStage("Loading C# workspace with Roslyn...");
                 var loader = new MsBuildWorkspaceLoader();
                 using var loadedWorkspace = await loader.LoadAsync(
                     workingDirectory,
-                    bound.Paths,
+                    effectivePaths,
                     files,
                     bound.ProjectPath,
                     cancellationToken).ConfigureAwait(false);
@@ -241,7 +336,7 @@ public static class CliApp
 
                 var cacheMode = bound.NoCache
                     ? CacheAccessMode.Disabled
-                    : bound.Force
+                    : bound.Force || name == "verify"
                         ? CacheAccessMode.ForceRefresh
                         : CacheAccessMode.ReadWrite;
 
@@ -300,8 +395,9 @@ public static class CliApp
                         HashBuilder.CurrentExtractorVersion,
                         ChatClientFactory.BuildModelIdentity(llmCfg));
 
-                    // Prune dead affirmations only when updating a full workspace/project cleanly (never on narrow single-file runs).
-                    var isFullWorkspaceUpdate = IsFullWorkspaceScope(bound.Paths, workingDirectory) &&
+                    // Prune dead affirmations only when updating a full workspace/project cleanly (never on narrow single-file or staged runs).
+                    var isFullWorkspaceUpdate = !bound.Staged &&
+                                                IsFullWorkspaceScope(effectivePaths, workingDirectory) &&
                                                 loadedWorkspace.Warnings.Count == 0;
 
                     var updateRunner = new UpdateRunner();
@@ -355,6 +451,10 @@ public static class CliApp
                     affirmationsStore: affirmationsStore,
                     progress: progress,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (!string.Equals(report.Command, name, StringComparison.Ordinal))
+                {
+                    report = report with { Command = name };
+                }
 
                 ReportRenderer.Render(stdout, report, outputFormat, workingDirectory, bound.Quiet, color);
                 return report.ComputeExitCode(bound.ExitZero);
@@ -861,7 +961,7 @@ public static class CliApp
                 var customPath = parseResult.GetValue(pathOpt);
                 var quiet = parseResult.GetValue(quietOpt);
 
-                var result = await SkillInstaller.InstallAsync(
+                var results = await SkillInstaller.InstallAllAsync(
                     workingDirectory,
                     projectScope,
                     customPath,
@@ -870,8 +970,11 @@ public static class CliApp
 
                 if (!quiet)
                 {
-                    var verb = result.OverwroteExisting ? "Updated" : "Installed";
-                    stdout.WriteLine($"{verb} rescribe-review skill (v{result.Version}) at {result.TargetFilePath}");
+                    foreach (var result in results)
+                    {
+                        var verb = result.OverwroteExisting ? "Updated" : "Installed";
+                        stdout.WriteLine($"{verb} rescribe-review skill (v{result.Version}) at {result.TargetFilePath}");
+                    }
                 }
 
                 return 0;
@@ -934,6 +1037,78 @@ public static class CliApp
         }
 
         return true;
+    }
+
+    private static async Task<IReadOnlyList<string>> ResolveStagedCSharpFilesAsync(
+        string workingDirectory,
+        CancellationToken cancellationToken)
+    {
+        var (topExit, topOut, topErr) = await RunGitAsync(
+            workingDirectory,
+            ["rev-parse", "--show-toplevel"],
+            cancellationToken).ConfigureAwait(false);
+        if (topExit != 0 || string.IsNullOrWhiteSpace(topOut))
+        {
+            var reason = string.IsNullOrWhiteSpace(topErr) ? "not a Git repository" : topErr.Trim();
+            throw new ConfigurationException($"Option '--staged' requires a Git repository ({reason}).");
+        }
+
+        var repoRoot = topOut.Trim();
+        var (diffExit, diffOut, diffErr) = await RunGitAsync(
+            workingDirectory,
+            ["diff", "--cached", "--name-only", "-z", "--diff-filter=ACM", "--", "*.cs"],
+            cancellationToken).ConfigureAwait(false);
+        if (diffExit != 0)
+        {
+            var reason = string.IsNullOrWhiteSpace(diffErr) ? $"git exited with code {diffExit}" : diffErr.Trim();
+            throw new ConfigurationException($"Failed to list staged C# files via git ({reason}).");
+        }
+
+        var files = new List<string>();
+        foreach (var entry in diffOut.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fullPath = Path.GetFullPath(Path.Combine(repoRoot, entry));
+            if (File.Exists(fullPath))
+            {
+                files.Add(fullPath);
+            }
+        }
+
+        return files;
+    }
+
+    private static async Task<(int ExitCode, string StdOut, string StdErr)> RunGitAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo("git")
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in arguments)
+        {
+            psi.ArgumentList.Add(arg);
+        }
+
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(psi)
+                ?? throw new ConfigurationException("Failed to start 'git' process for '--staged'.");
+
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            return (process.ExitCode, await stdoutTask.ConfigureAwait(false), await stderrTask.ConfigureAwait(false));
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new ConfigurationException($"Option '--staged' requires 'git' on PATH ({ex.Message}).");
+        }
     }
 
     private static string ResolveDiscoveryStartDirectory(string workingDirectory, IReadOnlyList<string> paths)

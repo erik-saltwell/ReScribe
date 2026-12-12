@@ -9,15 +9,22 @@ using ReScribe.Core.Roslyn;
 namespace ReScribe.Core.Editing;
 
 /// <summary>
-/// Computes minimal, non-overlapping Roslyn <see cref="TextChange"/> splices on the original
-/// <see cref="SourceText"/> without invoking whole-file formatting:
-/// - Matches host declaration indentation (spaces/tabs), `///` prefix style, and line endings (LF/CRLF).
-/// - Leaves malformed XML (`RS2004`), `ignore`-policy sections, custom tags, and `&lt;include&gt;` untouched.
-/// - Emits canonical order for brand-new doc blocks and inserts new siblings into their natural
-///   canonical slot in existing doc blocks without moving or reformatting untouched siblings.
+/// Plans and applies approved XML documentation span edits to a <see cref="SourceText"/> for a set of target members, returning a <see cref="SplicePlanResult"/> that contains the original text, the updated text, the merged text changes, protected spans, and the applied edits. Returns the original text unchanged when no edits apply, and throws <see cref="ArgumentNullException"/> if <paramref name="originalText"/> or <paramref name="memberEdits"/> is <see langword="null"/>.
 /// </summary>
 public sealed class XmlSpanSplicer
 {
+    /// <summary>
+    /// Plans splice edits for each member whose edit list is non-empty and whose <see cref="ReScribe.Core.Models.TargetMember.HasMalformedXml"/> flag is <see langword="false"/>, then applies the coalesced, position-sorted text changes to <paramref name="originalText"/>. Throws <see cref="System.ArgumentNullException"/> if <paramref name="originalText"/> or <paramref name="memberEdits"/> is <see langword="null"/>, or <see cref="System.InvalidOperationException"/> if planned edit spans overlap.
+    /// </summary>
+    /// <param name="originalText">
+    /// The source text to splice. Returned unchanged in the result's original text when no changes are planned.
+    /// </param>
+    /// <param name="memberEdits">
+    /// Pairs of target member and its approved span edits. Members with no edits or malformed existing XML documentation are skipped.
+    /// </param>
+    /// <returns>
+    /// A <see cref="ReScribe.Core.Editing.SplicePlanResult"/> containing the original text, the updated text, the applied text changes, the protected spans, and the applied edits.
+    /// </returns>
     public SplicePlanResult ApplyEdits(
         SourceText originalText,
         IReadOnlyList<(TargetMember Member, IReadOnlyList<ApprovedSpanEdit> Edits)> memberEdits)

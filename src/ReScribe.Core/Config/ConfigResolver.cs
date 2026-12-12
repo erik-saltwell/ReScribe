@@ -2,11 +2,24 @@ using ReScribe.Core.Models;
 
 namespace ReScribe.Core.Config;
 
+/// <summary>
+/// Resolves effective ReScribe configuration by layering the rescribe.toml document, editor configuration, and CLI overrides, and exposes the project-wide settings via <see cref="ProjectConfig"/>. Use <see cref="Create"/> to construct an instance, then <see cref="ResolveForFile"/>, <see cref="ResolveBaseline"/>, or <see cref="ValidateLlmReadyForAnalysis"/> to obtain per-file settings or validate LLM readiness.
+/// </summary>
 public sealed class ConfigResolver
 {
+    /// <summary>
+    /// Default cache directory path, relative to the project root, used when no cache directory is configured.
+    /// </summary>
     public const string DefaultCacheDirRelative = ".rescribe/cache";
+    /// <summary>
+    /// Default maximum number of concurrent operations used when no concurrency value is configured.
+    /// </summary>
     public const int DefaultConcurrency = 6;
+    /// <summary>Default maximum number of retry attempts used when no explicit retry limit is configured.</summary>
     public const int DefaultMaxRetries = 3;
+    /// <summary>
+    /// Specifies the default timeout, in seconds, applied when no explicit timeout is configured for <c>ConfigResolver</c> operations.
+    /// </summary>
     public const int DefaultTimeoutSeconds = 60;
 
     private readonly TomlConfigDocument? _toml;
@@ -37,8 +50,32 @@ public sealed class ConfigResolver
         _postTomlSections = postTomlSections;
     }
 
+    /// <summary>
+    /// Gets the project configuration resolved by this resolver, as produced when the resolver was constructed.
+    /// </summary>
     public ResolvedProjectConfig ProjectConfig { get; }
 
+    /// <summary>
+    /// Creates a <see cref="ConfigResolver"/> that resolves CLI, TOML, environment, and credential settings for the run rooted at <paramref name="workingDirectory"/>. Throws <see cref="ArgumentException"/> if <paramref name="workingDirectory"/> is <see langword="null"/>, empty, or whitespace, and throws a validation exception if a CLI section option or exclude pattern is invalid.
+    /// </summary>
+    /// <param name="workingDirectory">
+    /// The non-whitespace directory used as the base for resolving relative paths and as the default discovery start directory.
+    /// </param>
+    /// <param name="cliOverrides">
+    /// Command-line overrides applied ahead of TOML and environment values, or <see langword="null"/> to apply no overrides.
+    /// </param>
+    /// <param name="environmentReader">
+    /// The source of environment values, or <see langword="null"/> to read the process environment.
+    /// </param>
+    /// <param name="discoveryStartDirectory">
+    /// The directory from which the rescribe.toml file is searched, or <see langword="null"/> or whitespace to start at <paramref name="workingDirectory"/>.
+    /// </param>
+    /// <param name="credentialsStore">
+    /// The store used to look up credentials, or <see langword="null"/> to use the default file-based store when reading the system environment and an empty store otherwise.
+    /// </param>
+    /// <returns>
+    /// A new <see cref="ConfigResolver"/> holding the resolved project configuration and the settings needed to resolve section policies.
+    /// </returns>
     public static ConfigResolver Create(
         string workingDirectory,
         CliConfigOverrides? cliOverrides = null,
@@ -156,6 +193,15 @@ public sealed class ConfigResolver
             postTomlSections);
     }
 
+    /// <summary>
+    /// Resolves the effective documentation configuration for <paramref name="filePath"/>, applying matching <c>.editorconfig</c> directives unless isolated mode is requested, then command-line overrides, and validating the resulting section policies. Throws <see cref="ArgumentException"/> if <paramref name="filePath"/> is <see langword="null"/>, empty, or white space, or <see cref="ConfigurationException"/> if the effective section policies are unsupported under V1 rules.
+    /// </summary>
+    /// <param name="filePath">
+    /// Path of the source file to resolve. Must not be <see langword="null"/>, empty, or white space. Converted to a full path before configuration is resolved.
+    /// </param>
+    /// <returns>
+    /// The effective configuration for the file, including its full path, minimum visibility, and policy for each <see cref="ReScribe.Core.Models.DocSection"/>.
+    /// </returns>
     public ResolvedFileConfig ResolveForFile(string filePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -183,6 +229,12 @@ public sealed class ConfigResolver
         return new ResolvedFileConfig(fullFilePath, minVisibility, sections);
     }
 
+    /// <summary>
+    /// Builds the effective configuration for the workspace baseline by applying command-line overrides to the post-TOML section policies and minimum visibility, then validating the resulting section matrix. Throws <see cref="ConfigurationException"/> if the effective section policy combination is unsupported in V1.
+    /// </summary>
+    /// <returns>
+    /// A <see cref="ResolvedFileConfig"/> whose file path is the workspace root, whose minimum visibility and section policies reflect the command-line overrides, and whose sections are validated as supported.
+    /// </returns>
     public ResolvedFileConfig ResolveBaseline()
     {
         var minVisibility = _postTomlMinVisibility;
@@ -195,8 +247,7 @@ public sealed class ConfigResolver
     }
 
     /// <summary>
-    /// Validates that an LLM provider, model, and required API key environment variable are available
-    /// before sending any code to an external endpoint.
+    /// Validates that the resolved LLM configuration is ready for analysis. Throws <see cref="ConfigurationException"/> if no LLM provider is resolved, the resolved model is <see langword="null"/>, empty, or white-space, the provider is <c>azure-openai</c> or <c>openai-compatible</c> without a resolved endpoint, or an API key is required but no API key was found. An API key is not required for <c>openai-compatible</c> unless its API key environment variable was explicitly configured.
     /// </summary>
     public void ValidateLlmReadyForAnalysis()
     {

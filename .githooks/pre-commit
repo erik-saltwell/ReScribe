@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ReScribe pre-commit hook:
+# Runs `rescribe update --force-exclude` on staged C# files only (fast Strategy B+ path).
+# Safe edits to fully-staged files are re-staged automatically; contract conflicts (exit 1)
+# and operational errors (exit 2) block the commit so nothing stale or broken slips in.
+
+mapfile -d '' -t staged_cs < <(git diff --cached --name-only -z --diff-filter=ACM -- '*.cs')
+if [[ ${#staged_cs[@]} -eq 0 ]]; then
+    exit 0
+fi
+
+rescribe_bin=""
+if command -v rescribe >/dev/null 2>&1; then
+    rescribe_bin="$(command -v rescribe)"
+elif [[ -x "${HOME}/.dotnet/tools/rescribe" ]]; then
+    rescribe_bin="${HOME}/.dotnet/tools/rescribe"
+else
+    echo "rescribe pre-commit: 'rescribe' CLI not found on PATH; skipping doc check." >&2
+    exit 0
+fi
+
+# Track which staged files already had unstaged working-tree edits (e.g. `git add -p`)
+# so we never accidentally stage unrelated unstaged hunks.
+declare -A partially_staged=()
+while IFS= read -r -d '' dirty_file; do
+    partially_staged["$dirty_file"]=1
+done < <(git diff --name-only -z -- "${staged_cs[@]}")
+
+set +e
+"$rescribe_bin" update --force-exclude -- "${staged_cs[@]}"
+status=$?
+set -e
+
+if [[ $status -eq 0 ]]; then
+    restaged=0
+    needs_manual_stage=()
+    while IFS= read -r -d '' modified_file; do
+        if [[ -z "${partially_staged[$modified_file]+x}" ]]; then
+            git add -- "$modified_file"
+            restaged=$((restaged + 1))
+        else
+            needs_manual_stage+=("$modified_file")
+        fi
+    done < <(git diff --name-only -z -- "${staged_cs[@]}")
+
+    if [[ $restaged -gt 0 ]]; then
+        echo "rescribe pre-commit: re-staged ${restaged} file(s) with safe documentation updates." >&2
+    fi
+
+    if [[ ${#needs_manual_stage[@]} -gt 0 ]]; then
+        echo "rescribe pre-commit: safe doc edits were applied to partially-staged file(s); please review and stage:" >&2
+        printf '  %s\n' "${needs_manual_stage[@]}" >&2
+        exit 1
+    fi
+
+    exit 0
+fi
+
+if [[ $status -eq 1 ]]; then
+    echo "rescribe pre-commit: documentation review required (exit 1). Run 'rescribe check --output-format full' or '/rescribe-review' to resolve." >&2
+    exit 1
+fi
+
+echo "rescribe pre-commit: operational error (exit ${status}). Fix the issue or bypass temporarily with 'git commit --no-verify'." >&2
+exit "$status"

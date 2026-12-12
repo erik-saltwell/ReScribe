@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-quality: ga
+
+      - name: Restore
+        run: dotnet restore ReScribe.slnx
+
+      - name: Build
+        run: dotnet build ReScribe.slnx --no-restore -c Release
+
+      - name: Test Core
+        run: dotnet test tests/ReScribe.Core.Test/ReScribe.Core.Test.csproj --no-build -c Release
+
+      - name: Test CLI
+        run: dotnet test tests/ReScribe.Cli.Test/ReScribe.Cli.Test.csproj --no-build -c Release
+
+  rescribe-check:
+    name: ReScribe Documentation Check
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-quality: ga
+
+      - name: Restore & Build CLI
+        if: env.ANTHROPIC_API_KEY != ''
+        run: dotnet build src/ReScribe.Cli/ReScribe.Cli.csproj -c Release
+
+      - name: Restore ReScribe Analysis Cache
+        if: env.ANTHROPIC_API_KEY != ''
+        uses: actions/cache@v4
+        with:
+          path: .rescribe/cache
+          key: rescribe-cache-${{ runner.os }}-${{ hashFiles('rescribe.toml', '.rescribe/affirmations.toml') }}-${{ github.sha }}
+          restore-keys: |
+            rescribe-cache-${{ runner.os }}-${{ hashFiles('rescribe.toml', '.rescribe/affirmations.toml') }}-
+            rescribe-cache-${{ runner.os }}-
+
+      - name: Run ReScribe Check (JSON)
+        if: env.ANTHROPIC_API_KEY != ''
+        run: |
+          set -o pipefail
+          dotnet run --project src/ReScribe.Cli/ReScribe.Cli.csproj -c Release --no-build -- \
+            check --output-format json --no-progress | tee rescribe-report.json
+
+      - name: Upload ReScribe Report Artifact
+        if: always() && env.ANTHROPIC_API_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: rescribe-check-report
+          path: rescribe-report.json
+          if-no-files-found: ignore
+
+      - name: Skip notice when API key secret is unavailable
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "Skipping live rescribe check (ANTHROPIC_API_KEY secret is not configured for this run)."

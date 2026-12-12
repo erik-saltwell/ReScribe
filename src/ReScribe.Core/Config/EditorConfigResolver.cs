@@ -6,6 +6,9 @@ using ReScribe.Core.Models;
 
 namespace ReScribe.Core.Config;
 
+/// <summary>
+/// Resolves ReScribe documentation settings for a file by applying <c>rescribe_*</c> directives from the <c>.editorconfig</c> hierarchy that governs it, on top of supplied baseline values. Throws <see cref="ConfigurationException"/> when a directive has an unknown key, unknown section selector, or invalid value.
+/// </summary>
 public sealed class EditorConfigResolver
 {
     private const string EditorConfigFileName = ".editorconfig";
@@ -17,6 +20,24 @@ public sealed class EditorConfigResolver
     private readonly ConcurrentDictionary<string, ParsedEditorConfigFile> _cache =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
+    /// <summary>
+    /// Applies the <c>rescribe_*</c> directives from the <c>.editorconfig</c> files that govern <paramref name="filePath"/>, ordered outermost to innermost, over the baseline visibility and section policies. Explicit per-section directives override <c>rescribe_section_all</c>, and <c>unset</c> restores the baseline. Throws <see cref="ConfigurationException"/> for unknown keys, unknown section selectors, or invalid values in a matching block.
+    /// </summary>
+    /// <param name="filePath">
+    /// Path of the file whose effective documentation settings are resolved. It is converted to a full path before discovery.
+    /// </param>
+    /// <param name="workspaceRoot">
+    /// Optional workspace root used during <c>.editorconfig</c> discovery, or <see langword="null"/> if none applies.
+    /// </param>
+    /// <param name="baselineMinVisibility">
+    /// Minimum visibility used when no matching directive sets it, or when a directive is <c>unset</c>.
+    /// </param>
+    /// <param name="baselineSections">
+    /// Section policies used for sections that no matching directive overrides. Each <c>unset</c> directive restores the baseline entry for its section.
+    /// </param>
+    /// <returns>
+    /// A tuple whose <c>MinVisibility</c> is the effective minimum visibility and whose <c>Sections</c> contains the effective policy for every <see cref="ReScribe.Core.Models.DocSection"/>.
+    /// </returns>
     public (ResolvedValue<VisibilityLevel> MinVisibility, Dictionary<DocSection, ResolvedValue<SectionPolicy>> Sections)
         ApplyForFile(
             string filePath,
@@ -218,6 +239,21 @@ public sealed class EditorConfigResolver
         return files;
     }
 
+    /// <summary>
+    /// Parses <paramref name="content"/> as EditorConfig text into a <c>ParsedEditorConfigFile</c> for <paramref name="fullPath"/>. Recognizes <c>root = true</c> only before the first section header, and captures each <c>rescribe_</c> prefixed property with its one-based line number and a compiled matcher for each section glob. Blank lines and lines starting with <c>#</c> or <c>;</c> are ignored.
+    /// </summary>
+    /// <param name="content">
+    /// The raw EditorConfig text to parse. A leading byte order mark on the first line is ignored.
+    /// </param>
+    /// <param name="fullPath">
+    /// The full path of the EditorConfig file. Its directory and a display path derived from it are recorded in the result.
+    /// </param>
+    /// <param name="workspaceRoot">
+    /// The optional workspace root used to format the display path. When <see langword="null"/>, the absolute path is used for display.
+    /// </param>
+    /// <returns>
+    /// A <c>ParsedEditorConfigFile</c> describing the file's location, root status, and parsed sections in declaration order.
+    /// </returns>
     internal static ParsedEditorConfigFile ParseContent(string content, string fullPath, string? workspaceRoot)
     {
         var directoryPath = Path.GetDirectoryName(fullPath) ?? string.Empty;
@@ -287,6 +323,15 @@ public sealed class EditorConfigResolver
         return ParseContent(content, fullPath, workspaceRoot);
     }
 
+    /// <summary>
+    /// Compiles an EditorConfig glob <paramref name="pattern"/> into a <see cref="System.Text.RegularExpressions.Regex"/> that matches file paths. A leading <c>/</c> anchors the pattern to the root; patterns without an unescaped slash match at any directory depth. On Windows the regex is case-insensitive.
+    /// </summary>
+    /// <param name="pattern">
+    /// The EditorConfig glob pattern to compile. A leading <c>/</c> is removed before translation.
+    /// </param>
+    /// <returns>
+    /// A compiled, culture-invariant <see cref="System.Text.RegularExpressions.Regex"/> that matches the glob against the full path.
+    /// </returns>
     internal static Regex CompileEditorConfigGlob(string pattern)
     {
         var hasSlash = ContainsUnescapedSlash(pattern);
@@ -551,13 +596,39 @@ public sealed class EditorConfigResolver
         return closeIndex + 1;
     }
 
+    /// <summary>
+    /// Represents a single key-value property parsed from an EditorConfig file, along with the one-based line number on which it was declared.
+    /// </summary>
+    /// <param name="Key">The property name as parsed from the EditorConfig line.</param>
+    /// <param name="Value">The property value as parsed from the EditorConfig line.</param>
+    /// <param name="LineNumber">The line number in the source file where the property was declared.</param>
     internal sealed record ParsedProperty(string Key, string Value, int LineNumber);
 
+    /// <summary>
+    /// Pairs an EditorConfig section pattern with the regular expression used to match it and the ReScribe properties declared in that section.
+    /// </summary>
+    /// <param name="Pattern">The section header pattern text from the EditorConfig file.</param>
+    /// <param name="Matcher">
+    /// The <see cref="System.Text.RegularExpressions.Regex"/> used to test whether a file path matches <paramref name="Pattern"/>.
+    /// </param>
+    /// <param name="RescribeProperties">The ReScribe properties parsed from the section.</param>
     internal sealed record ParsedEditorConfigSection(
         string Pattern,
         Regex Matcher,
         IReadOnlyList<ParsedProperty> RescribeProperties);
 
+    /// <summary>
+    /// Represents a parsed <c>.editorconfig</c> file, including its location, whether it is a root configuration file, and its parsed sections.
+    /// </summary>
+    /// <param name="FullPath">The full file system path of the <c>.editorconfig</c> file.</param>
+    /// <param name="DirectoryPath">
+    /// The full file system path of the directory containing the <c>.editorconfig</c> file.
+    /// </param>
+    /// <param name="DisplayPath">The path used to identify the file in diagnostics and output.</param>
+    /// <param name="IsRoot">
+    /// <see langword="true"/> if the file declares <c>root = true</c>; otherwise, <see langword="false"/>.
+    /// </param>
+    /// <param name="Sections">The sections parsed from the file, in the order they appear.</param>
     internal sealed record ParsedEditorConfigFile(
         string FullPath,
         string DirectoryPath,

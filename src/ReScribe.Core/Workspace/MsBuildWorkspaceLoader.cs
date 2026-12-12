@@ -4,6 +4,9 @@ using Microsoft.CodeAnalysis.MSBuild;
 
 namespace ReScribe.Core.Workspace;
 
+/// <summary>
+/// Loads MSBuild projects or solutions into a Roslyn <see cref="LoadedWorkspace"/> for the target files of a <see cref="WorkspaceLoadPlan"/>, deduplicating multi-targeted projects, enforcing restore checks, and enabling XML documentation diagnostics. Callers should dispose the returned workspace when finished, and a failed load disposes the workspace before rethrowing.
+/// </summary>
 public sealed class MsBuildWorkspaceLoader
 {
     private static readonly StringComparer PathComparer =
@@ -14,6 +17,21 @@ public sealed class MsBuildWorkspaceLoader
     private readonly MultiTargetSelector _tfmSelector;
     private readonly ProjectHealthVerifier _healthVerifier;
 
+    /// <summary>
+    /// Creates a loader that uses the supplied collaborators, substituting a default instance of each one that is <see langword="null"/>. The restore checker, when defaulted, is created with the effective discovery service.
+    /// </summary>
+    /// <param name="discovery">
+    /// The workspace discovery service to use, or <see langword="null"/> to use a newly created <see cref="WorkspaceDiscovery"/>.
+    /// </param>
+    /// <param name="restoreChecker">
+    /// The restore assets checker to use, or <see langword="null"/> to create a <see cref="RestoreAssetsChecker"/> that uses the effective discovery service.
+    /// </param>
+    /// <param name="tfmSelector">
+    /// The multi-target framework selector to use, or <see langword="null"/> to use a newly created <see cref="MultiTargetSelector"/>.
+    /// </param>
+    /// <param name="healthVerifier">
+    /// The project health verifier to use, or <see langword="null"/> to use a newly created <see cref="ProjectHealthVerifier"/>.
+    /// </param>
     public MsBuildWorkspaceLoader(
         WorkspaceDiscovery? discovery = null,
         RestoreAssetsChecker? restoreChecker = null,
@@ -26,6 +44,25 @@ public sealed class MsBuildWorkspaceLoader
         _healthVerifier = healthVerifier ?? new ProjectHealthVerifier();
     }
 
+    /// <summary>
+    /// Builds a load plan from <paramref name="workingDirectory"/>, <paramref name="rawInputPaths"/>, <paramref name="selectedCsFiles"/>, and <paramref name="explicitProjectPath"/>, then loads the resulting MSBuild workspace. Propagates exceptions from plan construction, including <see cref="ArgumentException"/> if <paramref name="workingDirectory"/> is <see langword="null"/>, empty, or whitespace, <see cref="ArgumentNullException"/> if <paramref name="rawInputPaths"/> or <paramref name="selectedCsFiles"/> is <see langword="null"/>, and <see cref="WorkspaceLoadException"/> when no solution or project can be determined.
+    /// </summary>
+    /// <param name="workingDirectory">
+    /// The base directory against which relative input paths are resolved. Must not be <see langword="null"/> or whitespace.
+    /// </param>
+    /// <param name="rawInputPaths">
+    /// Positional input paths (files, directories, solutions, or projects) used to locate the solution or project to load. Null or whitespace entries are ignored.
+    /// </param>
+    /// <param name="selectedCsFiles">
+    /// The C# files to scope the load to. Each is converted to a full path, and the load is file-scoped.
+    /// </param>
+    /// <param name="explicitProjectPath">
+    /// An optional project path, resolved relative to <paramref name="workingDirectory"/> when not rooted. When non-whitespace, it must reference an existing .csproj file and takes precedence over <paramref name="rawInputPaths"/>.
+    /// </param>
+    /// <param name="cancellationToken">A token that cancels the load operation.</param>
+    /// <returns>
+    /// The loaded workspace containing the target documents, their per-project compilations, and collected warnings and info logs.
+    /// </returns>
     public async Task<LoadedWorkspace> LoadAsync(
         string workingDirectory,
         IReadOnlyList<string> rawInputPaths,
@@ -37,6 +74,18 @@ public sealed class MsBuildWorkspaceLoader
         return await LoadAsync(plan, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Opens the solution or project(s) described by <paramref name="plan"/> in an MSBuild workspace and builds the compilations for the target documents, excluding auto-generated files. Throws <see cref="ArgumentNullException"/> if <paramref name="plan"/> is <see langword="null"/>, <see cref="ArgumentOutOfRangeException"/> if the plan's mode is unsupported, or <see cref="WorkspaceLoadException"/> if a target project's compilation cannot be built. Disposes the workspace and rethrows if loading fails.
+    /// </summary>
+    /// <param name="plan">
+    /// The load plan that specifies the load mode, target project paths, solution path, and selected C# files.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token that cancels the file write and workspace, compilation, and syntax tree operations.
+    /// </param>
+    /// <returns>
+    /// The loaded workspace containing the target documents, their per-project compilations, and collected warnings and info logs.
+    /// </returns>
     public async Task<LoadedWorkspace> LoadAsync(
         WorkspaceLoadPlan plan,
         CancellationToken cancellationToken = default)

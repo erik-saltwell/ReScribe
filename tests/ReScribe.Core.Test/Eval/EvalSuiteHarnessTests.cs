@@ -26,13 +26,13 @@ public sealed class EvalSuiteHarnessTests
     }
 
     [Fact]
-    public void Corpus_Has26Cases_AndPassesFullRoslynSanityVerification()
+    public void Corpus_Has28Cases_AndPassesFullRoslynSanityVerification()
     {
         var casesDir = FindRepoCasesDir();
         var cases = CaseLoader.LoadAll(casesDir);
 
-        Assert.Equal(26, cases.Count);
-        Assert.Equal(19, cases.Count(c => c.Kind == EvalCaseKind.Triplet));
+        Assert.Equal(28, cases.Count);
+        Assert.Equal(21, cases.Count(c => c.Kind == EvalCaseKind.Triplet));
         Assert.Equal(3, cases.Count(c => c.Kind == EvalCaseKind.Unverifiable));
         Assert.Equal(4, cases.Count(c => c.Kind == EvalCaseKind.SafeEdit));
 
@@ -148,7 +148,7 @@ public sealed class EvalSuiteHarnessTests
                 """);
 
             var merged = CaseLoader.LoadAll(casesDir, [tempExtra]);
-            Assert.Equal(27, merged.Count);
+            Assert.Equal(29, merged.Count);
             Assert.Contains(merged, c => c.Id == "X01_PrivateCase");
 
             // Duplicate ID detection

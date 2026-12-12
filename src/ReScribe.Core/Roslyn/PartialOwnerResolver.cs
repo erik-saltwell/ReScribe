@@ -3,29 +3,58 @@ using ReScribe.Core.Workspace;
 
 namespace ReScribe.Core.Roslyn;
 
+/// <summary>
+/// Identifies the role a partial type declaration plays within a multi-part type: <see cref="Canonical"/> for the declaration selected as the representative, <see cref="NonCanonicalPart"/> for other parts, and <see cref="DuplicatePartialSummary"/> for a part whose summary duplicates the canonical one.
+/// </summary>
 public enum PartialDeclarationRole
 {
+    /// <summary>
+    /// Identifies the partial declaration that carries the primary or authoritative definition of a partial type or member.
+    /// </summary>
     Canonical,
+    /// <summary>
+    /// Identifies a partial declaration of a type that is not the canonical part selected for documentation generation.
+    /// </summary>
     NonCanonicalPart,
+    /// <summary>
+    /// Identifies a partial declaration whose <c>summary</c> documentation duplicates a summary already provided by another partial declaration of the same symbol.
+    /// </summary>
     DuplicatePartialSummary
 }
 
+/// <summary>
+/// Represents the ownership decision for a partial type declaration, identifying its role, the canonical declaration selected for summary generation, and optional detail describing duplicate declarations.
+/// </summary>
+/// <param name="Role">The <see cref="PartialDeclarationRole"/> assigned to the declaration.</param>
+/// <param name="CanonicalDeclaration">
+/// The declaration node designated as canonical for the partial type, or <see langword="null"/> when no canonical declaration is selected.
+/// </param>
+/// <param name="DuplicateSummaryDetail">
+/// Optional text describing duplicate summary documentation across partial declarations, or <see langword="null"/> when none is provided.
+/// </param>
 public sealed record PartialOwnershipDecision(
     PartialDeclarationRole Role,
     SyntaxNode? CanonicalDeclaration,
     string? DuplicateSummaryDetail = null);
 
+/// <summary>
+/// Determines which partial declaration of a symbol should own its XML documentation. <see cref="Evaluate(ISymbol, Microsoft.CodeAnalysis.SyntaxNode, Microsoft.CodeAnalysis.Compilation)"/> classifies a given declaration as canonical, non-canonical, or a duplicate summary, and <see cref="GetCanonicalDeclarationNode(ISymbol, Microsoft.CodeAnalysis.Compilation)"/> returns the canonical declaration node for a symbol, excluding auto-generated syntax trees from writable candidates.
+/// </summary>
 public static class PartialOwnerResolver
 {
     /// <summary>
-    /// Determines whether <paramref name="declarationNode"/> is the canonical documentation owner for
-    /// <paramref name="symbol"/> per V1 partial rules:
-    /// - Partial members (methods, properties, events, constructors): follow C# compiler precedence
-    ///   (implementing declaration wins if both are documented; else whichever half is documented;
-    ///   if neither is documented, defining half wins if writable, otherwise implementing half).
-    /// - Partial types: exactly one writable part may carry &lt;summary&gt;; duplicates emit RS2007.
-    ///   When zero writable parts are documented, the deterministically first writable part owns RS2001.
+    /// Determines whether <paramref name="declarationNode"/> is the canonical declaration or a non-canonical part for <paramref name="symbol"/>, covering partial methods, properties, events, and partial named types. Throws <see cref="ArgumentNullException"/> if any argument is <see langword="null"/>.
     /// </summary>
+    /// <param name="symbol">
+    /// The symbol whose declaration ownership is evaluated. Partial members and partial named types receive pair- or multi-part resolution.
+    /// </param>
+    /// <param name="declarationNode">The syntax node of the declaration being evaluated.</param>
+    /// <param name="compilation">
+    /// The compilation used to determine which partial parts are writable and which are generated.
+    /// </param>
+    /// <returns>
+    /// A <see cref="PartialOwnershipDecision"/> containing the role of <paramref name="declarationNode"/> and the node designated as canonical for the symbol.
+    /// </returns>
     public static PartialOwnershipDecision Evaluate(
         ISymbol symbol,
         SyntaxNode declarationNode,
@@ -48,6 +77,16 @@ public static class PartialOwnerResolver
         return new PartialOwnershipDecision(PartialDeclarationRole.Canonical, declarationNode);
     }
 
+    /// <summary>
+    /// Returns the source declaration node that should carry the XML documentation for <paramref name="symbol"/>. For partial methods, properties, and events, it prefers the documented half, then a writable non-generated half. For partial types with multiple declarations, it prefers the first documented writable declaration ordered by file path and position.
+    /// </summary>
+    /// <param name="symbol">The symbol whose canonical declaration node is requested.</param>
+    /// <param name="compilation">
+    /// The compilation used to determine whether each declaration's syntax tree is auto-generated.
+    /// </param>
+    /// <returns>
+    /// The canonical declaration <see cref="Microsoft.CodeAnalysis.SyntaxNode"/>, or <see langword="null"/> if no source declaration is available.
+    /// </returns>
     public static SyntaxNode? GetCanonicalDeclarationNode(ISymbol symbol, Compilation compilation)
     {
         if (TryGetPartialMemberPair(symbol, out var definitionPart, out var implementationPart))

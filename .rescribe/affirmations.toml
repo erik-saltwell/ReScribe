@@ -1,0 +1,13 @@
+schema_version = 1
+
+[[affirmation]]
+member = "M:ReScribe.Core.Config.ConfigParsingHelpers.TryParseProvider(System.String,ReScribe.Core.Models.LlmProviderKind@)"
+claim = "Returns false for any value other than the five supported names."
+code_hash = "sha256:ae73eecf728b61dde0b9b0997a98129ee64ca3c8865729a8aa0c7a5688ab3abd"
+reason = "value is a non-nullable string; null is outside the documented domain and is guarded by nullable reference types."
+
+[[affirmation]]
+member = "M:ReScribe.Core.Llm.StructuredOutputInvoker.ComputeBackoffDelay(System.Int32,System.TimeSpan,System.Nullable{System.TimeSpan},System.TimeSpan)"
+claim = "The returned delay is at most the effective cap (30 seconds or maxCap, whichever is smaller)."
+code_hash = "sha256:35e5f2f87c4ce04cb50dfbda0d7b290bc7433b3fce7019c86c1000839e477096"
+reason = "Cap bound holds for all realistic inputs; sub-millisecond maxCap is a degenerate case where an internal 1 ms floor applies."

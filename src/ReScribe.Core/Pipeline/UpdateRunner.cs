@@ -15,6 +15,28 @@ using ReScribe.Core.Workspace;
 
 namespace ReScribe.Core.Pipeline;
 
+/// <summary>
+/// Configures an update run, specifying whether unsafe operations are allowed, whether results are written to disk, the maximum concurrency, optional input caching, affirmation storage and pruning, and progress reporting. Omitted arguments use the default values shown in each parameter's description.
+/// </summary>
+/// <param name="AllowUnsafe">
+/// <see langword="true"/> to permit unsafe operations during the run; defaults to <see langword="false"/>.
+/// </param>
+/// <param name="WriteToDisk">
+/// <see langword="true"/> to write run output to disk; defaults to <see langword="true"/>.
+/// </param>
+/// <param name="Concurrency">The concurrency level for the run; defaults to <c>6</c>.</param>
+/// <param name="CacheInputs">
+/// Optional <see cref="CacheKeyInputs"/> used to build cache keys; defaults to <see langword="null"/>.
+/// </param>
+/// <param name="Affirmations">
+/// Optional <see cref="AffirmationsStore"/> used by the run; defaults to <see langword="null"/>.
+/// </param>
+/// <param name="PruneDeadAffirmations">
+/// <see langword="true"/> to remove affirmations that are no longer applicable; defaults to <see langword="false"/>.
+/// </param>
+/// <param name="Progress">
+/// Optional <see cref="IProgressReporter"/> that receives progress updates; defaults to <see langword="null"/>.
+/// </param>
 public sealed record UpdateRunOptions(
     bool AllowUnsafe = false,
     bool WriteToDisk = true,
@@ -24,18 +46,17 @@ public sealed record UpdateRunOptions(
     bool PruneDeadAffirmations = false,
     IProgressReporter? Progress = null);
 
+/// <summary>
+/// Represents the result of an update run, pairing the <see cref="RunReport"/> for the run with the updated file contents as a read-only mapping from string keys to string values.
+/// </summary>
+/// <param name="Report">The report describing the outcome of the update run.</param>
+/// <param name="UpdatedFileContents">The updated file contents, keyed by string identifier.</param>
 public sealed record UpdateRunResult(
     RunReport Report,
     IReadOnlyDictionary<string, string> UpdatedFileContents);
 
 /// <summary>
-/// Executes bottom-up wave-based documentation maintenance (Architecture §4.8):
-/// - Processes Tarjan SCC waves sequentially (callees in Wave k before callers in Wave k+1),
-///   parallelizing independent members within each wave up to configured concurrency.
-/// - Applies Wave k's verified edits to an in-memory working Roslyn <see cref="Solution"/> so Wave k+1
-///   immediately observes newly written callee documentation within a single pass.
-/// - Holds all disk writes until after waves complete, enforcing file-level atomicity (any operational
-///   error or `RS9004` gate failure aborts writes for that file cleanly) and atomic temp+move replacement.
+/// Orchestrates the end-to-end update workflow that analyzes target members wave by wave in dependency order, applies approved documentation edits to a working solution, verifies the resulting text, and optionally writes modified files to disk. Callers obtain results through <see cref="RunAsync"/> or <see cref="RunOnSolutionAsync"/>, which return an <see cref="UpdateRunResult"/> containing the run report and updated file contents.
 /// </summary>
 public sealed class UpdateRunner
 {
@@ -49,6 +70,27 @@ public sealed class UpdateRunner
     private readonly XmlSpanSplicer _splicer;
     private readonly PostEditVerificationGate _verificationGate;
 
+    /// <summary>
+    /// Creates an update runner that uses each supplied collaborator, or a default instance of it when the argument is <see langword="null"/>.
+    /// </summary>
+    /// <param name="memberCollector">
+    /// The collector used to locate target members, or <see langword="null"/> to use a default <see cref="ReScribe.Core.Roslyn.MemberCollector"/>.
+    /// </param>
+    /// <param name="graphBuilder">
+    /// The builder used to construct dependency graphs, or <see langword="null"/> to use a default <see cref="ReScribe.Core.Context.DependencyGraphBuilder"/>.
+    /// </param>
+    /// <param name="packetBuilder">
+    /// The builder used to construct context packets, or <see langword="null"/> to use a default <see cref="ReScribe.Core.Context.ContextPacketBuilder"/>.
+    /// </param>
+    /// <param name="deterministicPlanner">
+    /// The planner used to produce deterministic edit plans, or <see langword="null"/> to use a default <see cref="ReScribe.Core.Pipeline.DeterministicEditPlanner"/>.
+    /// </param>
+    /// <param name="splicer">
+    /// The splicer used to apply XML documentation edits, or <see langword="null"/> to use a default <see cref="ReScribe.Core.Editing.XmlSpanSplicer"/>.
+    /// </param>
+    /// <param name="verificationGate">
+    /// The gate used to verify edits after they are applied, or <see langword="null"/> to use a default <see cref="ReScribe.Core.Editing.PostEditVerificationGate"/>.
+    /// </param>
     public UpdateRunner(
         MemberCollector? memberCollector = null,
         DependencyGraphBuilder? graphBuilder = null,
@@ -65,6 +107,20 @@ public sealed class UpdateRunner
         _verificationGate = verificationGate ?? new PostEditVerificationGate();
     }
 
+    /// <summary>
+    /// Runs the documentation update pipeline over the target documents of <paramref name="workspace"/>, resolving per-file configuration through <paramref name="configResolver"/>. Throws <see cref="ArgumentNullException"/> if <paramref name="workspace"/> or <paramref name="configResolver"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="workspace">The loaded workspace whose solution and target documents are updated.</param>
+    /// <param name="configResolver">Resolves the documentation configuration for each target file path.</param>
+    /// <param name="semanticAnalyzer">
+    /// The analyzer used to propose member documentation edits, or <see langword="null"/> to use the pipeline default.
+    /// </param>
+    /// <param name="cacheStore">
+    /// The cache store for analysis results and generated documentation tracking, or <see langword="null"/> to skip cache recording.
+    /// </param>
+    /// <param name="options">The run options, or <see langword="null"/> to use default options.</param>
+    /// <param name="cancellationToken">The token used to cancel the run.</param>
+    /// <returns>The run report and the final text of each successfully updated file, keyed by file path.</returns>
     public Task<UpdateRunResult> RunAsync(
         LoadedWorkspace workspace,
         ConfigResolver configResolver,
@@ -90,6 +146,27 @@ public sealed class UpdateRunner
             cancellationToken);
     }
 
+    /// <summary>
+    /// Runs the XML documentation update pipeline over <paramref name="targetDocuments"/> in dependency-ordered waves, applying verified edits to the working solution and committing surviving files to disk when <see cref="UpdateRunOptions.WriteToDisk"/> is enabled. Throws <see cref="ArgumentNullException"/> if <paramref name="initialSolution"/>, <paramref name="targetDocuments"/>, or <paramref name="resolveFileConfig"/> is <see langword="null"/>. Cancellation during the analysis loop is reported as an operational error, and no files are written.
+    /// </summary>
+    /// <param name="initialSolution">
+    /// The solution containing the target documents. Target documents not present in this solution are skipped.
+    /// </param>
+    /// <param name="targetDocuments">
+    /// The files to update, each identified by file path, document ID, and project ID.
+    /// </param>
+    /// <param name="resolveFileConfig">Resolves the configuration for a file, given its file path.</param>
+    /// <param name="semanticAnalyzer">
+    /// The analyzer used to propose documentation edits for members, or <see langword="null"/> to use the default behavior of the pipeline.
+    /// </param>
+    /// <param name="cacheStore">
+    /// The cache store used for analysis results and tracking generated documentation, or <see langword="null"/> to skip cache recording.
+    /// </param>
+    /// <param name="options">The run options, or <see langword="null"/> to use default options.</param>
+    /// <param name="cancellationToken">The token used to cancel the run.</param>
+    /// <returns>
+    /// An <see cref="UpdateRunResult"/> containing the run report and the final text of each successfully updated file, keyed by file path.
+    /// </returns>
     public async Task<UpdateRunResult> RunOnSolutionAsync(
         Solution initialSolution,
         IReadOnlyList<(string FilePath, DocumentId DocumentId, ProjectId ProjectId)> targetDocuments,
@@ -475,23 +552,82 @@ public sealed class UpdateRunner
                 }
             }
 
-            // Record post-edit doc hashes in SQLite for future `stats` manual-edit detection.
+            // Record post-edit doc hashes in SQLite for future `stats` manual-edit detection,
+            // and seed clean analysis cache entries for safely updated members with no findings so
+            // subsequent `update`/`check`/`rescribe-review` runs do not immediately re-analyze them.
             if (cacheStore is not null && updatedFileContents.Count > 0)
             {
-                var finalMembers = await CollectMembersFromSolutionAsync(
+                var updatedDocs = targetDocuments
+                    .Where(t => updatedFileContents.ContainsKey(t.FilePath))
+                    .ToList();
+                var (finalMembers, finalCompilations, finalModels) = await CollectMembersAndModelsAsync(
                     workingSolution,
-                    targetDocuments.Where(t => updatedFileContents.ContainsKey(t.FilePath)).ToList(),
+                    updatedDocs,
                     resolveFileConfig,
                     cancellationToken).ConfigureAwait(false);
 
+                var membersWithFindings = new HashSet<string>(
+                    allFindings.Select(f => f.Member),
+                    StringComparer.Ordinal);
+                var cleanAnalysisJson = System.Text.Json.JsonSerializer.Serialize(
+                    new AnalyzeDocResponse([], []),
+                    ResponseSchemas.SerializerOptions);
+
                 foreach (var fm in finalMembers)
                 {
-                    if (trackedWrittenDocs.TryGetValue(fm.DocId, out var tracked))
+                    if (!trackedWrittenDocs.TryGetValue(fm.DocId, out var tracked))
                     {
-                        var writtenDocHash = XmlDocCanonicalizer.ComputeDeclarationHash(fm.DeclarationNode);
-                        await cacheStore.TrackGeneratedDocAsync(fm.DocId, tracked.CodeHash, writtenDocHash, cancellationToken)
-                            .ConfigureAwait(false);
+                        continue;
                     }
+
+                    var writtenDocHash = XmlDocCanonicalizer.ComputeDeclarationHash(fm.DeclarationNode);
+                    await cacheStore.TrackGeneratedDocAsync(fm.DocId, tracked.CodeHash, writtenDocHash, cancellationToken)
+                        .ConfigureAwait(false);
+
+                    if (membersWithFindings.Contains(fm.DocId) ||
+                        fm.HasMalformedXml ||
+                        fm.HasIncludeDirective ||
+                        fm.ManagedElements.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    var fmDoc = workingSolution.GetDocument(fm.DocumentId);
+                    var fmTree = fm.DeclarationNode.SyntaxTree;
+                    if (fmDoc is null ||
+                        !finalCompilations.TryGetValue(fmDoc.Project.Id, out var fmComp) ||
+                        !finalModels.TryGetValue(fmTree, out var fmModel))
+                    {
+                        continue;
+                    }
+
+                    var fmParseOpts = (CSharpParseOptions)fmTree.Options;
+                    var postPacket = _packetBuilder.Build(fm, fmModel, fmComp, cancellationToken: cancellationToken);
+                    var postHashes = HashBuilder.ComputeHashes(fm, postPacket, fmParseOpts, cacheInputs);
+
+                    var expiredReason = opts.Affirmations?.GetExpiredAffirmationReason(
+                        fm.DocId,
+                        postHashes.AffirmationCodeHash);
+                    if (!string.IsNullOrWhiteSpace(expiredReason))
+                    {
+                        postPacket = _packetBuilder.Build(
+                            fm,
+                            fmModel,
+                            fmComp,
+                            expiredAffirmationReason: expiredReason,
+                            cancellationToken: cancellationToken);
+                        postHashes = HashBuilder.ComputeHashes(
+                            fm,
+                            postPacket,
+                            fmParseOpts,
+                            cacheInputs with { ExpiredAffirmationReason = expiredReason });
+                    }
+
+                    await cacheStore.PutCachedAnalysisAsync(
+                        postHashes.LlmCacheKey,
+                        fm.DocId,
+                        cleanAnalysisJson,
+                        cancellationToken).ConfigureAwait(false);
                 }
             }
 

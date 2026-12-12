@@ -119,4 +119,33 @@ public sealed class FileDiscoveryTests
 
         Assert.True(matcher.IsExcluded(legacyFile));
     }
+
+    [Fact]
+    public void GitIgnoreMatcher_MatchPath_ReturnsNullForPathsOutsideBaseDirectory()
+    {
+        using var ws = new TempWorkspace();
+        var matcher = GitIgnoreMatcher.FromExcludePatterns(ws.RootPath, ["*.cs"]);
+
+        var sibling = Path.Combine(Path.GetDirectoryName(ws.RootPath)!, "elsewhere", "Other.cs");
+
+        Assert.Null(matcher.MatchPath(ws.RootPath, isDirectory: true));
+        Assert.Null(matcher.MatchPath(sibling, isDirectory: false));
+        Assert.False(matcher.IsExcluded(sibling));
+    }
+
+    [Fact]
+    public void GitIgnoreMatcher_MatchPath_ReturnsNullForPathOnDifferentRoot()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            // Different roots (drives) only exist on Windows.
+            return;
+        }
+
+        using var ws = new TempWorkspace();
+        var matcher = GitIgnoreMatcher.FromExcludePatterns(ws.RootPath, ["*.cs"]);
+        var otherRoot = Path.GetPathRoot(ws.RootPath)!.StartsWith("C", StringComparison.OrdinalIgnoreCase) ? @"D:\" : @"C:\";
+
+        Assert.Null(matcher.MatchPath(Path.Combine(otherRoot, "x", "Other.cs"), isDirectory: false));
+    }
 }

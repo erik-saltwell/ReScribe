@@ -5,7 +5,7 @@
     <PackAsTool>true</PackAsTool>
     <PackageId>ReScribe</PackageId>
     <ToolCommandName>rescribe</ToolCommandName>
-    <Version>0.1.0-alpha.1</Version>
+    <Version>0.1.0-alpha.3</Version>
     <Authors>Erik Saltwell</Authors>
     <Description>LLM-assisted C# XML documentation maintenance CLI for developers and coding agents.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

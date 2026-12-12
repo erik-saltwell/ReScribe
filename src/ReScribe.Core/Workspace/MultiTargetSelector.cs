@@ -4,8 +4,19 @@ using Microsoft.CodeAnalysis;
 
 namespace ReScribe.Core.Workspace;
 
+/// <summary>
+/// Selects the multi-targeted project candidate with the highest target framework, ranking modern .NET above .NET Standard above .NET Framework, then by version and then by project name ordinally.
+/// </summary>
 public sealed partial class MultiTargetSelector
 {
+    /// <summary>
+    /// Selects the candidate with the highest target framework rank, ordering by framework family, then version, then project name using ordinal comparison. A single candidate is returned as-is. Throws <see cref="ArgumentException"/> if <paramref name="candidates"/> contains no projects.
+    /// </summary>
+    /// <param name="candidates">The multi-targeted projects to rank. Must contain at least one project.</param>
+    /// <param name="infoLogs">
+    /// An optional list that receives one message naming the selected project, its chosen TFM label, and the ranked TFM labels. No message is added when only one candidate is provided or when this is <see langword="null"/>.
+    /// </param>
+    /// <returns>The highest-ranked candidate project.</returns>
     public Project SelectHighestTfmProject(IEnumerable<Project> candidates, IList<string>? infoLogs = null)
     {
         var list = candidates.ToList();
@@ -34,6 +45,15 @@ public sealed partial class MultiTargetSelector
         return chosen.Project;
     }
 
+    /// <summary>
+    /// Determines the target framework rank, version, and label of <paramref name="project"/> from a trailing parenthesized TFM suffix in its name when present, otherwise from its preprocessor symbols. Modern .NET (NET5_0 through NET20_0) ranks above .NET Standard (NETSTANDARD2_0 or NETSTANDARD2_1), which ranks above .NET Framework, and unrecognized targets rank 0.
+    /// </summary>
+    /// <param name="project">
+    /// The project whose name suffix or <c>ParseOptions.PreprocessorSymbolNames</c> identify its target framework. When <c>ParseOptions</c> is <see langword="null"/>, no preprocessor symbols are considered.
+    /// </param>
+    /// <returns>
+    /// A tuple where <c>FamilyRank</c> is 3 for modern .NET, 2 for .NET Standard, 1 for .NET Framework, or 0 when unrecognized; <c>Version</c> is the parsed framework version (0.0 when unrecognized); and <c>Label</c> is the lowercased TFM, or the project name when no target is identified from symbols.
+    /// </returns>
     public static (int FamilyRank, Version Version, string Label) GetTfmRank(Project project)
     {
         var match = TfmSuffixRegex().Match(project.Name);

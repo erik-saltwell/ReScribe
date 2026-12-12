@@ -212,6 +212,7 @@ public sealed class LlmLayerTests
         Assert.True(antHandler.Recorded[0].Request.Headers.TryGetValues("x-api-key", out var antKeys));
         Assert.Equal("ant-secret", Assert.Single(antKeys));
         Assert.Contains("\"ephemeral\"", antHandler.Recorded[0].Body);
+        Assert.Contains("\"max_tokens\":16384", antHandler.Recorded[0].Body);
         Assert.DoesNotContain("\"temperature\"", antHandler.Recorded[0].Body);
         Assert.Equal(10, antResp.Usage?.InputTokenCount);
 

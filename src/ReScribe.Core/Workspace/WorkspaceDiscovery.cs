@@ -3,11 +3,32 @@ using System.Xml.Linq;
 
 namespace ReScribe.Core.Workspace;
 
+/// <summary>
+/// Discovers workspace load plans from solution, project, <c>.cs</c> file, or directory inputs, and locates the nearest solution or project files by walking upward from a starting path. Throws <see cref="WorkspaceLoadException"/> when inputs are ambiguous, missing, or cannot be resolved to a workspace to load.
+/// </summary>
 public sealed partial class WorkspaceDiscovery
 {
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    /// <summary>
+    /// Determines which solution or project files to load for the given inputs, with an explicit <paramref name="explicitProjectPath"/> taking precedence over positional paths, and otherwise walking upward from the working directory or input directories to the nearest solution or project. Throws <see cref="ArgumentException"/> if <paramref name="workingDirectory"/> is <see langword="null"/>, empty, or whitespace, or <see cref="ArgumentNullException"/> if <paramref name="rawInputPaths"/> or <paramref name="selectedCsFiles"/> is <see langword="null"/>. Throws <see cref="WorkspaceLoadException"/> for a missing or non-.csproj explicit project, multiple solutions among the inputs, a file owned by multiple projects, a file with no owning project or solution, or when no solution or project is found.
+    /// </summary>
+    /// <param name="workingDirectory">
+    /// The base directory against which relative paths are resolved. Must not be <see langword="null"/> or whitespace.
+    /// </param>
+    /// <param name="rawInputPaths">
+    /// Positional input paths (files, directories, solutions, or projects). Null or whitespace entries are ignored. Must not be <see langword="null"/>.
+    /// </param>
+    /// <param name="selectedCsFiles">
+    /// The C# files to scope the load to. Each is converted to a full path, duplicates are removed, and the result is sorted in ordinal order. Must not be <see langword="null"/>.
+    /// </param>
+    /// <param name="explicitProjectPath">
+    /// An optional project path, resolved relative to <paramref name="workingDirectory"/> when not rooted. When non-whitespace, it must reference an existing <c>.csproj</c> file and overrides the other inputs.
+    /// </param>
+    /// <returns>
+    /// A <see cref="WorkspaceLoadPlan"/> describing the load mode, the solution path (or <see langword="null"/>), the target project paths, the selected C# files, and whether the load is file-scoped.
+    /// </returns>
     public WorkspaceLoadPlan BuildLoadPlan(
         string workingDirectory,
         IReadOnlyList<string> rawInputPaths,
@@ -199,6 +220,15 @@ public sealed partial class WorkspaceDiscovery
             searchStart);
     }
 
+    /// <summary>
+    /// Searches <paramref name="startPath"/> and then each parent directory upward for a solution file (<c>*.slnx</c> or <c>*.sln</c>) and returns the first directory's single solution file found. Throws <see cref="WorkspaceLoadException"/> if a directory contains more than one solution file.
+    /// </summary>
+    /// <param name="startPath">
+    /// A directory or file path from which the search begins. If it is an existing directory, the search starts there; otherwise it starts at the file's containing directory. Relative paths are resolved against the current working directory.
+    /// </param>
+    /// <returns>
+    /// The full path of the nearest solution file, or <see langword="null"/> if no solution file is found in the starting directory or any ancestor.
+    /// </returns>
     public string? FindNearestSolution(string startPath)
     {
         var dir = Directory.Exists(startPath)
@@ -229,6 +259,15 @@ public sealed partial class WorkspaceDiscovery
         return null;
     }
 
+    /// <summary>
+    /// Returns the single <c>.csproj</c> file in <paramref name="startPath"/>'s directory, or in the nearest ancestor directory that contains one, searching upward until a project file is found or the root is reached. Throws <see cref="WorkspaceLoadException"/> if a directory contains more than one <c>.csproj</c> file.
+    /// </summary>
+    /// <param name="startPath">
+    /// A file or directory path from which the search begins. If it is an existing directory, that directory is searched first; otherwise, the search begins at its containing directory.
+    /// </param>
+    /// <returns>
+    /// The full path of the nearest <c>.csproj</c> file, or <see langword="null"/> if no directory from the starting point up to the root contains one.
+    /// </returns>
     public string? FindNearestCsproj(string startPath)
     {
         var dir = Directory.Exists(startPath)
@@ -259,6 +298,15 @@ public sealed partial class WorkspaceDiscovery
         return null;
     }
 
+    /// <summary>
+    /// Returns the absolute paths of the C# project (.csproj) files referenced by a .sln or .slnx solution, resolved relative to the solution directory, deduplicated, and sorted in ordinal order. Throws <see cref="WorkspaceLoadException"/> if the solution file does not exist or a .slnx file cannot be parsed as XML.
+    /// </summary>
+    /// <param name="solutionPath">
+    /// The path to the solution file, resolved to an absolute path before the existence check. Files with extensions other than .sln or .slnx yield an empty result.
+    /// </param>
+    /// <returns>
+    /// The distinct absolute paths of referenced .csproj projects, sorted ordinally, or an empty list if the file is neither .sln nor .slnx.
+    /// </returns>
     public IReadOnlyList<string> ParseSolutionProjectPaths(string solutionPath)
     {
         var fullSlnPath = Path.GetFullPath(solutionPath);
@@ -312,6 +360,18 @@ public sealed partial class WorkspaceDiscovery
         return results.Distinct(PathComparer).OrderBy(p => p, StringComparer.Ordinal).ToList();
     }
 
+    /// <summary>
+    /// Maps each C# file in <paramref name="targetCsFiles"/> to the projects that own it using lightweight <c>.sln</c>/<c>.slnx</c> and <c>.csproj</c> inspection without MSBuild evaluation. Throws <see cref="WorkspaceLoadException"/> if the solution or a project directory is invalid, as reported by the called discovery helpers.
+    /// </summary>
+    /// <param name="targetCsFiles">
+    /// The C# file paths to classify. Each path is converted to a full path, duplicates are removed, and files are processed in ordinal order.
+    /// </param>
+    /// <param name="knownSolutionPath">
+    /// The solution file to use for project discovery. If <see langword="null"/> or whitespace, the nearest solution to the first file is used; if none is found, the nearest <c>.csproj</c> of each file is used instead.
+    /// </param>
+    /// <returns>
+    /// An <see cref="OwnershipResolution"/> containing the resolved solution path, a mapping from each full file path to its sorted owning project paths, and the files owned by more than one project or by none. If <paramref name="targetCsFiles"/> is empty, the mapping is empty and the solution path is <paramref name="knownSolutionPath"/> as supplied.
+    /// </returns>
     public OwnershipResolution ResolveOwningProjectsLight(
         IEnumerable<string> targetCsFiles,
         string? knownSolutionPath = null)
@@ -387,6 +447,15 @@ public sealed partial class WorkspaceDiscovery
         return new OwnershipResolution(solutionPath, mapping, ambiguous, unmatched);
     }
 
+    /// <summary>
+    /// Returns the absolute paths of the specified project files and every project they transitively reference through <c>ProjectReference</c> <c>Include</c> attributes.
+    /// </summary>
+    /// <param name="rootCsprojPaths">
+    /// The root project file paths. Each is resolved to an absolute path. Referenced projects are read only when their file exists, and referenced paths that do not exist are still included in the result. Project files that cannot be loaded as XML contribute no further references.
+    /// </param>
+    /// <returns>
+    /// The distinct absolute project paths, including the roots and all transitive references, sorted in ordinal order. Paths are deduplicated case-insensitively on Windows and ordinally on other platforms.
+    /// </returns>
     public IReadOnlyList<string> CollectTransitiveProjectClosure(IEnumerable<string> rootCsprojPaths)
     {
         var visited = new HashSet<string>(PathComparer);

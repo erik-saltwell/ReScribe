@@ -7,9 +7,7 @@ using Microsoft.Extensions.AI;
 namespace ReScribe.Core.Llm;
 
 /// <summary>
-/// Lightweight <see cref="IChatClient"/> adapter for Google Gemini REST API
-/// (<c>v1beta/models/{model}:generateContent</c>) using <c>x-goog-api-key</c> header auth
-/// (never exposing keys in URLs).
+/// Chat client that sends <see cref="Microsoft.Extensions.AI.ChatMessage"/> sequences to the Gemini <c>generateContent</c> REST endpoint and returns the parsed assistant reply as a non-streaming <see cref="Microsoft.Extensions.AI.ChatResponse"/>. When a JSON response format with a schema is requested and the service responds with HTTP 400, the request is retried once with the schema embedded as a system instruction instead. Streaming responses are not supported.
 /// </summary>
 public sealed class GeminiChatClient : IChatClient
 {
@@ -21,6 +19,20 @@ public sealed class GeminiChatClient : IChatClient
     private readonly string _baseUrl;
     private readonly string _apiKey;
 
+    /// <summary>
+    /// Creates a chat client that sends requests for <paramref name="model"/> to the Gemini API, authenticated with <paramref name="apiKey"/>.
+    /// </summary>
+    /// <param name="model">The Gemini model identifier used in requests.</param>
+    /// <param name="endpoint">
+    /// The base URI for the API. If <see langword="null"/>, the default Gemini v1beta endpoint is used. Trailing slashes are removed.
+    /// </param>
+    /// <param name="apiKey">The API key used for authentication. Leading and trailing whitespace is removed.</param>
+    /// <param name="timeout">
+    /// The request timeout applied to the internally created HTTP client. Ignored when <paramref name="httpClient"/> is provided.
+    /// </param>
+    /// <param name="httpClient">
+    /// The HTTP client used to send requests. If <see langword="null"/>, an internal client is created with <paramref name="timeout"/>.
+    /// </param>
     public GeminiChatClient(
         string model,
         Uri? endpoint,
@@ -44,6 +56,19 @@ public sealed class GeminiChatClient : IChatClient
         }
     }
 
+    /// <summary>
+    /// Sends <paramref name="messages"/> to the Gemini generateContent endpoint and returns the parsed chat response. Throws <see cref="ReScribe.Core.Llm.LlmFailureException"/> if the final HTTP response is not successful.
+    /// </summary>
+    /// <param name="messages">
+    /// The chat messages to send. System messages become system instructions, assistant messages are sent with the model role, and all other messages are sent as user content.
+    /// </param>
+    /// <param name="options">
+    /// Optional request settings. <see cref="Microsoft.Extensions.AI.ChatOptions.ModelId"/> overrides the configured model when set. If the response format is a JSON format with a schema and the first request returns HTTP 400, the request is resent once with the schema supplied as a system instruction instead of a structured response schema.
+    /// </param>
+    /// <param name="cancellationToken">The token used to cancel the HTTP send and response body read.</param>
+    /// <returns>
+    /// The assistant response containing the generated text, the model ID, the finish reason when reported, and the usage details when reported.
+    /// </returns>
     public async Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
@@ -73,15 +98,32 @@ public sealed class GeminiChatClient : IChatClient
         }
     }
 
+    /// <summary>
+    /// Always throws <see cref="System.NotSupportedException"/> because streaming responses are not supported; <see cref="GeminiChatClient"/> only produces non-streaming structured JSON completions.
+    /// </summary>
+    /// <param name="messages">
+    /// The sequence of chat messages to send. Not used because the method throws before any request is made.
+    /// </param>
+    /// <param name="options">
+    /// The chat options for the request. Not used because the method throws before any request is made.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. Not used because the method throws before any request is made.
+    /// </param>
+    /// <returns>Never returns a value; the method always throws <see cref="System.NotSupportedException"/>.</returns>
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("ReScribe uses non-streaming structured JSON completions.");
 
+    /// <inheritdoc/>
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceType == typeof(GeminiChatClient) ? this : null;
 
+    /// <summary>
+    /// Releases the <see cref="HttpClient"/> created by this instance when it was not supplied by the caller; otherwise leaves the caller-provided client undisposed.
+    /// </summary>
     public void Dispose()
     {
         if (_ownsHttpClient)

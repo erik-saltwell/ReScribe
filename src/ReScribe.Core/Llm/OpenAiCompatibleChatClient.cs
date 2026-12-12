@@ -9,8 +9,7 @@ using ReScribe.Core.Models;
 namespace ReScribe.Core.Llm;
 
 /// <summary>
-/// Lightweight <see cref="IChatClient"/> adapter for OpenAI, Azure OpenAI, and OpenAI-compatible
-/// local/cloud endpoints (Ollama, vLLM, LM Studio, OpenRouter).
+/// Chat client that sends messages to an OpenAI-compatible chat completions endpoint and returns the first choice as a <see cref="Microsoft.Extensions.AI.ChatResponse"/>. Streaming is not supported; <see cref="GetStreamingResponseAsync"/> throws <see cref="NotSupportedException"/>. Disposes the underlying <see cref="System.Net.Http.HttpClient"/> only when the client created it.
 /// </summary>
 public sealed class OpenAiCompatibleChatClient : IChatClient
 {
@@ -21,6 +20,25 @@ public sealed class OpenAiCompatibleChatClient : IChatClient
     private readonly string _completionsUrl;
     private readonly string? _apiKey;
 
+    /// <summary>
+    /// Creates a chat client for <paramref name="provider"/> and <paramref name="model"/> that sends requests to the completions URL derived from <paramref name="endpoint"/>. Throws <see cref="InvalidOperationException"/> if <paramref name="endpoint"/> is <see langword="null"/> for any provider other than OpenAI.
+    /// </summary>
+    /// <param name="provider">The provider kind that determines the form of the completions URL.</param>
+    /// <param name="model">
+    /// The model name, or the deployment name for Azure OpenAI, included in the completions URL.
+    /// </param>
+    /// <param name="endpoint">
+    /// The base endpoint URI. May be <see langword="null"/> only for OpenAI, which uses its public completions URL.
+    /// </param>
+    /// <param name="apiKey">
+    /// The API key, trimmed of surrounding whitespace. <see langword="null"/>, empty, or whitespace-only values are stored as <see langword="null"/>.
+    /// </param>
+    /// <param name="timeout">
+    /// The request timeout applied to the internally created <see cref="System.Net.Http.HttpClient"/>. Ignored when <paramref name="httpClient"/> is supplied.
+    /// </param>
+    /// <param name="httpClient">
+    /// The HTTP client used for requests. When <see langword="null"/>, the instance creates and owns a client that is disposed with it; a supplied client is not disposed by this instance.
+    /// </param>
     public OpenAiCompatibleChatClient(
         LlmProviderKind provider,
         string model,
@@ -46,6 +64,19 @@ public sealed class OpenAiCompatibleChatClient : IChatClient
         }
     }
 
+    /// <summary>
+    /// Sends <paramref name="messages"/> to the configured OpenAI-compatible chat completions endpoint and returns the parsed response. If the server responds with HTTP 400 to a JSON schema request for the OpenAI-compatible provider, the request is retried once using a JSON object response format. Throws <see cref="LlmFailureException"/> if the final HTTP response is not successful.
+    /// </summary>
+    /// <param name="messages">The chat messages to send to the provider.</param>
+    /// <param name="options">
+    /// Optional request settings. A non-null <see cref="ChatOptions.ModelId"/> overrides the configured model for this request, and a <see cref="ChatResponseFormatJson"/> response format requests structured JSON output. Passing <see langword="null"/> uses the configured model and no structured output format.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests while the HTTP request is in progress.
+    /// </param>
+    /// <returns>
+    /// The chat response returned by the provider, including the assistant message, model identifier, finish reason when reported, and token usage when reported.
+    /// </returns>
     public async Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
@@ -78,15 +109,28 @@ public sealed class OpenAiCompatibleChatClient : IChatClient
         }
     }
 
+    /// <summary>
+    /// Always throws <see cref="System.NotSupportedException"/> because streaming responses are not supported; use the non-streaming completion path instead.
+    /// </summary>
+    /// <param name="messages">The chat messages to send. Not used because the method always throws.</param>
+    /// <param name="options">The chat options for the request. Not used because the method always throws.</param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. Not used because the method always throws.
+    /// </param>
+    /// <returns>Never returns; the method always throws <see cref="System.NotSupportedException"/>.</returns>
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("ReScribe uses non-streaming structured JSON completions.");
 
+    /// <inheritdoc/>
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceType == typeof(OpenAiCompatibleChatClient) ? this : null;
 
+    /// <summary>
+    /// Releases the <see cref="System.Net.Http.HttpClient"/> instance created by this client when it was not supplied externally; otherwise, leaves the supplied <see cref="System.Net.Http.HttpClient"/> undisposed.
+    /// </summary>
     public void Dispose()
     {
         if (_ownsHttpClient)
@@ -237,6 +281,19 @@ public sealed class OpenAiCompatibleChatClient : IChatClient
         };
     }
 
+    /// <summary>
+    /// Resolves the chat completions request URL for <paramref name="provider"/> from <paramref name="endpoint"/>, appending the <c>/chat/completions</c> path when it is not already present. Throws <see cref="InvalidOperationException"/> if <paramref name="provider"/> is not <see cref="ReScribe.Core.Models.LlmProviderKind.OpenAi"/> and <paramref name="endpoint"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="provider">
+    /// The provider kind that determines the URL form. <see cref="ReScribe.Core.Models.LlmProviderKind.AzureOpenAi"/> builds a deployment-specific URL.
+    /// </param>
+    /// <param name="endpoint">
+    /// The base endpoint URI, with trailing slashes ignored. When <see langword="null"/> and <paramref name="provider"/> is OpenAI, the public OpenAI completions URL is returned.
+    /// </param>
+    /// <param name="model">
+    /// The model or deployment name. Used only for Azure OpenAI, where it is URL-escaped into the deployment path; ignored for other providers.
+    /// </param>
+    /// <returns>The resolved chat completions URL string.</returns>
     internal static string ResolveCompletionsUrl(LlmProviderKind provider, Uri? endpoint, string model)
     {
         if (provider == LlmProviderKind.OpenAi)

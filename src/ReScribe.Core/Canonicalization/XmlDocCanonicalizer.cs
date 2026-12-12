@@ -9,10 +9,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace ReScribe.Core.Canonicalization;
 
 /// <summary>
-/// Production port of Spike 13's custom XDocument/XmlWriter XML documentation canonicalizer.
-/// Sorts attributes, normalizes entities and empty tags, collapses prose whitespace while preserving
-/// inline spacing and verbatim &lt;code&gt;/&lt;c&gt;/xml:space="preserve" blocks, and gracefully falls
-/// back on malformed XML without throwing.
+/// Produces a canonical, whitespace-normalized, attribute-sorted string form of XML documentation for C# declarations, enabling stable comparison and hashing of doc comments. Returns <c>NONE</c> when a declaration has no documentation, <c>XML:</c>-prefixed output for well-formed content, and <c>MALFORMED:</c>-prefixed output for content that fails XML parsing.
 /// </summary>
 public static class XmlDocCanonicalizer
 {
@@ -28,18 +25,54 @@ public static class XmlDocCanonicalizer
         "code", "c"
     };
 
+    /// <summary>
+    /// Returns the canonical form of the XML documentation comment attached before <paramref name="declarationNode"/>, or <c>NONE</c> when the declaration has no leading documentation comment. Canonicalization of the extracted comment text is delegated to <see cref="CanonicalizeRawXml(string?)"/>, which reports malformed XML with a <c>MALFORMED:</c> prefix.
+    /// </summary>
+    /// <param name="declarationNode">
+    /// The syntax node whose leading XML documentation comments are inspected. Its documentation is read from the enclosing field declaration when the node is a variable declarator.
+    /// </param>
+    /// <returns>
+    /// The canonicalization result prefixed with <c>NONE</c>, <c>XML:</c>, or <c>MALFORMED:</c>, or <c>NONE</c> when no documentation comment is present.
+    /// </returns>
     public static string CanonicalizeDeclaration(SyntaxNode declarationNode)
     {
         var (hasDoc, rawXml) = ExtractLeadingDocXml(declarationNode);
         return hasDoc ? CanonicalizeRawXml(rawXml) : "NONE";
     }
 
+    /// <summary>
+    /// Returns the SHA-256 hash, as a lowercase hexadecimal string, of the canonical form of the XML documentation comment attached to <paramref name="declarationNode"/>. The canonical form is <c>NONE</c> when no documentation comment is present, so the hash of an undocumented declaration is the hash of that marker.
+    /// </summary>
+    /// <param name="declarationNode">
+    /// The syntax node whose leading XML documentation comment is hashed. For a variable declarator, the documentation of the enclosing field declaration is used.
+    /// </param>
+    /// <returns>
+    /// The 64-character lowercase hexadecimal SHA-256 digest of the canonicalized declaration documentation.
+    /// </returns>
     public static string ComputeDeclarationHash(SyntaxNode declarationNode) =>
         Sha256Hex(CanonicalizeDeclaration(declarationNode));
 
+    /// <summary>
+    /// Returns the lowercase hexadecimal SHA-256 digest of the canonical form of <paramref name="rawDocXml"/>, as produced by canonicalizing the raw XML documentation body. Inputs that canonicalize to the <c>NONE</c> or <c>MALFORMED:</c> outcomes are hashed in that prefixed form, so distinct malformed inputs with identical fallback text yield identical hashes.
+    /// </summary>
+    /// <param name="rawDocXml">
+    /// The raw inner XML of a documentation comment, or <see langword="null"/>. Input is canonicalized before hashing, so insignificant whitespace and attribute ordering differences do not change the result.
+    /// </param>
+    /// <returns>
+    /// A 64-character lowercase hexadecimal string representing the SHA-256 hash of the canonicalized input.
+    /// </returns>
     public static string ComputeHash(string? rawDocXml) =>
         Sha256Hex(CanonicalizeRawXml(rawDocXml));
 
+    /// <summary>
+    /// Canonicalizes the raw XML documentation body <paramref name="rawDocXml"/> by wrapping it in a root element, normalizing line endings, sorting attributes, and collapsing insignificant whitespace outside whitespace-preserving elements. Returns <c>NONE</c> for <see langword="null"/> input, <c>MALFORMED:</c>-prefixed fallback text when the input is not well-formed XML, and <c>XML:</c>-prefixed canonical XML otherwise.
+    /// </summary>
+    /// <param name="rawDocXml">
+    /// The raw inner XML of a documentation comment, which may be <see langword="null"/>. Must not contain a document type declaration; carriage returns are normalized to line feeds.
+    /// </param>
+    /// <returns>
+    /// A string prefixed with <c>NONE</c>, <c>XML:</c>, or <c>MALFORMED:</c> that identifies the canonicalization outcome, followed by the canonical XML or the trimmed non-empty input lines.
+    /// </returns>
     public static string CanonicalizeRawXml(string? rawDocXml)
     {
         if (rawDocXml is null)
@@ -88,6 +121,15 @@ public static class XmlDocCanonicalizer
         }
     }
 
+    /// <summary>
+    /// Extracts the XML documentation comment trivia attached before a declaration and returns its text with comment markers removed. For a variable declarator, the documentation is read from the enclosing field declaration instead.
+    /// </summary>
+    /// <param name="declarationNode">
+    /// The syntax node whose leading trivia is inspected. Its leading single-line and multi-line XML documentation comments are combined in source order.
+    /// </param>
+    /// <returns>
+    /// A tuple whose <c>HasDoc</c> is <see langword="true"/> when at least one documentation comment is present, and whose <c>RawXml</c> contains the stripped comment text joined by newlines, or <see langword="null"/> when none is present.
+    /// </returns>
     public static (bool HasDoc, string? RawXml) ExtractLeadingDocXml(SyntaxNode declarationNode)
     {
         var host = declarationNode is VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Parent: BaseFieldDeclarationSyntax fieldDecl } }

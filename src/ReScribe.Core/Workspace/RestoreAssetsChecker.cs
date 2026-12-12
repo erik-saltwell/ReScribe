@@ -2,20 +2,33 @@ using System.Xml.Linq;
 
 namespace ReScribe.Core.Workspace;
 
+/// <summary>
+/// Checks that the <c>project.assets.json</c> restore output exists for each project in the transitive closure of the specified root <c>.csproj</c> files, and reports or throws when any is missing. Projects whose <c>BaseIntermediateOutputPath</c> contains an MSBuild property expression are skipped, as are projects that are missing or malformed in XML. Constructing an instance with <see langword="null"/> uses a default <c>WorkspaceDiscovery</c>.
+/// </summary>
 public sealed class RestoreAssetsChecker
 {
     private readonly WorkspaceDiscovery _discovery;
 
+    /// <summary>
+    /// Creates a checker that uses <paramref name="discovery"/> to locate workspace assets, or a default <see cref="WorkspaceDiscovery"/> instance when <paramref name="discovery"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="discovery">
+    /// The workspace discovery service to use, or <see langword="null"/> to use a newly created default instance.
+    /// </param>
     public RestoreAssetsChecker(WorkspaceDiscovery? discovery = null)
     {
         _discovery = discovery ?? new WorkspaceDiscovery();
     }
 
     /// <summary>
-    /// Fast deterministic pre-check (&lt;1 ms) verifying <c>obj/project.assets.json</c> (honoring
-    /// <c>BaseIntermediateOutputPath</c> if declared) across <paramref name="rootCsprojPaths"/> and
-    /// their transitive <c>&lt;ProjectReference&gt;</c> closure before invoking MSBuild.
+    /// Checks whether the expected <c>project.assets.json</c> file exists for every existing project in the transitive closure of the root projects, skipping projects whose assets path cannot be determined statically.
     /// </summary>
+    /// <param name="rootCsprojPaths">
+    /// The root project file paths from which the transitive <c>ProjectReference</c> closure is collected. Referenced projects that do not exist on disk are not checked.
+    /// </param>
+    /// <returns>
+    /// A <see cref="RestoreCheckResult"/> whose <c>IsRestored</c> is <see langword="true"/> when no checked project lacks its expected assets file, and whose <c>MissingAssets</c> lists each project and its expected assets path that is missing.
+    /// </returns>
     public RestoreCheckResult CheckRestoredTransitive(IEnumerable<string> rootCsprojPaths)
     {
         var closure = _discovery.CollectTransitiveProjectClosure(rootCsprojPaths);
@@ -44,6 +57,12 @@ public sealed class RestoreAssetsChecker
         return new RestoreCheckResult(missing.Count == 0, missing);
     }
 
+    /// <summary>
+    /// Throws <see cref="WorkspaceLoadException"/> if any project in the transitive closure of <paramref name="rootCsprojPaths"/> lacks its expected <c>project.assets.json</c> file, identifying the first missing asset path and the distinct names of the affected projects; otherwise returns without effect.
+    /// </summary>
+    /// <param name="rootCsprojPaths">
+    /// The root project file paths from which the transitive project reference closure is checked for restored assets.
+    /// </param>
     public void EnsureRestoredOrThrow(IEnumerable<string> rootCsprojPaths)
     {
         var result = CheckRestoredTransitive(rootCsprojPaths);

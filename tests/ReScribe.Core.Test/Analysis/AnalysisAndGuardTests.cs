@@ -5,6 +5,7 @@ using ReScribe.Core.Analysis;
 using ReScribe.Core.Caching;
 using ReScribe.Core.Canonicalization;
 using ReScribe.Core.Context;
+using ReScribe.Core.Editing;
 using ReScribe.Core.Llm;
 using ReScribe.Core.Models;
 using ReScribe.Core.Test.Roslyn;
@@ -112,6 +113,27 @@ public sealed class AnalysisAndGuardTests
 
         var res3 = validator.ValidateGenerateResponse(member, good);
         Assert.True(res3.IsValid, string.Join("; ", res3.Errors));
+
+        // Stray trailing closing tag (e.g. Haiku leaking `</summary>`) or wrapped `<summary>...</summary>`
+        // is normalized consistently between Layer1XmlValidator and WriteTimeNormalizer.
+        var strayTrailing = new GenerateDocResponse(
+            Sections:
+            [
+                new("summary", null, "Schedules <paramref name=\"count\"/> background jobs.</summary>"),
+                new("param", "count", "<param name=\"count\">Number of jobs to schedule.</param>")
+            ],
+            UseInheritDoc: false);
+
+        var res4 = validator.ValidateGenerateResponse(member, strayTrailing);
+        Assert.True(res4.IsValid, string.Join("; ", res4.Errors));
+        var formattedSummary = WriteTimeNormalizer.FormatSectionLines(
+            DocSection.Summary,
+            null,
+            strayTrailing.Sections[0].Content,
+            "    ",
+            "/// ",
+            "\n");
+        Assert.Equal("    /// <summary>Schedules <paramref name=\"count\"/> background jobs.</summary>\n", formattedSummary);
     }
 
     [Fact]
@@ -189,6 +211,42 @@ public sealed class AnalysisAndGuardTests
         Assert.Equal("E1", approved.TargetElementId);
         Assert.Equal(AppliedEditCategory.Unsafe, approved.Category);
         Assert.Empty(unsafeEval.Findings);
+    }
+
+    [Fact]
+    public void Layer1XmlValidator_ValidateAnalyzeResponse_RejectsReturnsUpdateOnVoidMember()
+    {
+        const string code = """
+            namespace Demo;
+            public class Worker
+            {
+                /// <summary>Runs the work.</summary>
+                /// <returns>Nothing.</returns>
+                public void Run() { }
+            }
+            """;
+
+        var member = RoslynTestHelper.CollectFromSource(code).Single(m => m.Symbol.Name == "Run");
+        var returnsElement = member.ManagedElements.Single(e => e.Section == DocSection.Returns);
+
+        var response = new AnalyzeDocResponse(
+            Claims: [],
+            ProposedEdits:
+            [
+                new(
+                    Action: "update_section",
+                    TargetElementId: returnsElement.ElementId,
+                    Tag: "returns",
+                    Name: null,
+                    Content: "Nothing is returned.",
+                    Classification: "safe_structural",
+                    Reason: "Rewording.")
+            ]);
+
+        var res = new Layer1XmlValidator().ValidateAnalyzeResponse(member, response);
+
+        Assert.False(res.IsValid);
+        Assert.Contains(res.Errors, e => e.Contains("Forbidden <returns>", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

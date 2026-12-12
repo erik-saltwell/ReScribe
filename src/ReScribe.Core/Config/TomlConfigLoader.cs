@@ -4,10 +4,25 @@ using Tomlyn.Syntax;
 
 namespace ReScribe.Core.Config;
 
+/// <summary>
+/// Loads and parses <c>rescribe.toml</c> configuration, either from an explicit path or by discovering the nearest file upward from a start directory. Returns <see langword="null"/> when isolated mode is requested or no configuration file is found, and throws <see cref="ConfigurationException"/> for invalid or unsupported configuration content.
+/// </summary>
 public sealed class TomlConfigLoader
 {
+    /// <summary>
+    /// The default configuration file name, <c>rescribe.toml</c>, that <see cref="TomlConfigLoader"/> resolves when no explicit path is supplied.
+    /// </summary>
     public const string DefaultFileName = "rescribe.toml";
 
+    /// <summary>
+    /// Searches <paramref name="startDirectory"/> and each of its ancestor directories for a file named <c>rescribe.toml</c> and returns the full path of the first match. Throws <see cref="ArgumentException"/> if <paramref name="startDirectory"/> is <see langword="null"/>, empty, or white space.
+    /// </summary>
+    /// <param name="startDirectory">
+    /// The directory path to begin the upward search from. Relative paths are resolved to absolute paths before searching.
+    /// </param>
+    /// <returns>
+    /// The full path of the nearest <c>rescribe.toml</c> file found in <paramref name="startDirectory"/> or an ancestor directory, or <see langword="null"/> if no such file exists up to the filesystem root.
+    /// </returns>
     public string? DiscoverConfigFile(string startDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(startDirectory);
@@ -27,6 +42,24 @@ public sealed class TomlConfigLoader
         return null;
     }
 
+    /// <summary>
+    /// Loads the <c>rescribe.toml</c> configuration for a workspace, returning <see langword="null"/> when <paramref name="isolated"/> is <see langword="true"/> or no configuration file is found. Throws <see cref="ConfigurationException"/> if <paramref name="isolated"/> is <see langword="true"/> together with a non-whitespace <paramref name="explicitConfigPath"/>, or if the explicit configuration file does not exist.
+    /// </summary>
+    /// <param name="startDirectory">
+    /// The directory from which the upward search for a configuration file begins when no explicit path is given. Relative <paramref name="explicitConfigPath"/> values are resolved against this directory.
+    /// </param>
+    /// <param name="explicitConfigPath">
+    /// The path of a configuration file to load instead of discovering one. Relative paths are resolved against <paramref name="startDirectory"/>. Ignored when <see langword="null"/>, empty, or white space.
+    /// </param>
+    /// <param name="isolated">
+    /// When <see langword="true"/>, configuration loading is skipped and <see langword="null"/> is returned.
+    /// </param>
+    /// <param name="workspaceRoot">
+    /// The root directory used to format the document's display path. When <see langword="null"/>, the directory containing the loaded configuration file is used.
+    /// </param>
+    /// <returns>
+    /// The parsed configuration document, or <see langword="null"/> when <paramref name="isolated"/> is <see langword="true"/> or no configuration file applies.
+    /// </returns>
     public TomlConfigDocument? Load(string startDirectory, string? explicitConfigPath, bool isolated, string? workspaceRoot = null)
     {
         if (isolated && !string.IsNullOrWhiteSpace(explicitConfigPath))
@@ -65,6 +98,19 @@ public sealed class TomlConfigLoader
         return Parse(content, configPath, displayPath);
     }
 
+    /// <summary>
+    /// Parses <paramref name="tomlContent"/> into a <see cref="TomlConfigDocument"/>, validating TOML syntax and allowing only the <c>[llm]</c> and <c>[sections]</c> tables and their known keys. Throws <see cref="ArgumentNullException"/> if <paramref name="tomlContent"/> is <see langword="null"/>, <see cref="ArgumentException"/> if <paramref name="filePath"/> is <see langword="null"/>, empty, or white space, or <see cref="ConfigurationException"/> on a syntax error, unknown table or key, or unknown table array.
+    /// </summary>
+    /// <param name="tomlContent">The TOML text to parse. Must not be <see langword="null"/>.</param>
+    /// <param name="filePath">
+    /// The source file path. Must not be <see langword="null"/>, empty, or white space. Its full path is recorded as the document's file path, and it is used for error locations when <paramref name="displayPath"/> is <see langword="null"/>.
+    /// </param>
+    /// <param name="displayPath">
+    /// The label used in the returned document's display path and in error messages, or <see langword="null"/> to use the file name of <paramref name="filePath"/>.
+    /// </param>
+    /// <returns>
+    /// The parsed configuration document, with its file path set to the full path of <paramref name="filePath"/>.
+    /// </returns>
     public TomlConfigDocument Parse(string tomlContent, string filePath, string? displayPath = null)
     {
         ArgumentNullException.ThrowIfNull(tomlContent);
@@ -409,6 +455,18 @@ public sealed class TomlConfigLoader
         state.Sections[section] = new ResolvedValue<SectionPolicy>(policy, origin);
     }
 
+    /// <summary>
+    /// Validates that <paramref name="pattern"/> is a usable exclusion pattern, throwing <see cref="ConfigurationException"/> if it is empty or whitespace-only, or if its first non-whitespace character is '!' (negated patterns are not supported in V1 exclude lists). The exception carries <paramref name="filePath"/> and <paramref name="line"/> as its source location.
+    /// </summary>
+    /// <param name="pattern">
+    /// The exclusion pattern to validate. Must contain non-whitespace content and must not begin with '!' after leading whitespace is ignored.
+    /// </param>
+    /// <param name="filePath">
+    /// The configuration file path reported in the thrown <see cref="ConfigurationException"/>, or <see langword="null"/> if no file is associated.
+    /// </param>
+    /// <param name="line">
+    /// The line number reported in the thrown <see cref="ConfigurationException"/>, or <see langword="null"/> if the line is unknown.
+    /// </param>
     internal static void ValidateExcludePattern(string pattern, string? filePath, int? line)
     {
         if (string.IsNullOrWhiteSpace(pattern))

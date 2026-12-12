@@ -4,11 +4,22 @@ using ReScribe.Core.Models;
 namespace ReScribe.Cli.Rendering;
 
 /// <summary>
-/// Renders MSBuild-compatible single-line diagnostics (`path(line,col): RS1001 [f-9a3c1e4b]: ...`).
-/// Always lists applied unsafe contract edits (CLI Spec §7.2) and suppresses summary noise under `-q`.
+/// Writes a concise, human-readable report of a run to <paramref name="stdout"/>, including unsafe applied edits, findings, and errors, followed by a summary line unless <paramref name="quiet"/> is <see langword="true"/>. File paths are displayed relative to <paramref name="workingDirectory"/>, and <paramref name="color"/> applies emphasis to labels.
 /// </summary>
 public static class ConciseRenderer
 {
+    /// <summary>
+    /// Writes a line for each unsafe applied edit, each finding, and each operational error to <paramref name="stdout"/>, with file paths shown relative to <paramref name="workingDirectory"/> where applicable. Unless <paramref name="quiet"/> is <see langword="true"/>, a separator line is written before a final run summary line when any findings, errors, or unsafe applied edits exist.
+    /// </summary>
+    /// <param name="stdout">The writer that receives the rendered lines.</param>
+    /// <param name="report">The run report whose applied edits, findings, and errors are rendered.</param>
+    /// <param name="workingDirectory">The root directory used to format file paths relative to the workspace.</param>
+    /// <param name="quiet">
+    /// When <see langword="true"/>, suppresses the trailing run summary line and its preceding separator.
+    /// </param>
+    /// <param name="color">
+    /// The formatter used to colorize diagnostic labels, finding identifiers, and error labels; returns text unchanged when color output is disabled.
+    /// </param>
     public static void Render(
         TextWriter stdout,
         RunReport report,
@@ -55,6 +66,16 @@ public static class ConciseRenderer
         }
     }
 
+    /// <summary>
+    /// Writes a one-line run summary to <paramref name="stdout"/> whose wording depends on whether <paramref name="report"/> was produced by the <c>update</c> command, reporting files checked, findings, and applied edits as applicable. When <see cref="P:ReScribe.Core.Models.RunReport.Complete"/> is <see langword="false"/>, an <c>(incomplete)</c> marker is appended, colored through <paramref name="color"/>.
+    /// </summary>
+    /// <param name="stdout">The writer that receives the summary line, terminated by a line terminator.</param>
+    /// <param name="report">
+    /// The run report supplying the command name, completion state, and summary totals used in the line.
+    /// </param>
+    /// <param name="color">
+    /// The formatter used to decorate the incomplete marker; it returns the marker unchanged when color output is disabled.
+    /// </param>
     internal static void RenderSummaryLine(TextWriter stdout, RunReport report, ColorFormatter color)
     {
         var fileWord = report.Summary.FilesChecked == 1 ? "file" : "files";

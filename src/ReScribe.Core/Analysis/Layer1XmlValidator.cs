@@ -10,21 +10,19 @@ using ReScribe.Core.Roslyn;
 
 namespace ReScribe.Core.Analysis;
 
+/// <summary>
+/// Represents the outcome of Layer 1 validation for a candidate XML documentation block, indicating whether validation passed and listing any reported error messages.
+/// </summary>
+/// <param name="IsValid">
+/// <see langword="true"/> if Layer 1 validation passed; otherwise, <see langword="false"/>.
+/// </param>
+/// <param name="Errors">The validation error messages reported by Layer 1 validation.</param>
 public sealed record Layer1ValidationResult(
     bool IsValid,
     IReadOnlyList<string> Errors);
 
 /// <summary>
-/// Deterministic &lt;1 ms Layer-1 XML validator (Functional Spec §8.4) run on every LLM response
-/// before accepting or writing:
-/// 1. Well-formed XML via <see cref="XDocument"/> (<c>DtdProcessing.Prohibit</c>) and zero new
-///    Roslyn <see cref="DocumentationMode.Diagnose"/> diagnostics.
-/// 2. Exact <c>&lt;param&gt;</c> and <c>&lt;typeparam&gt;</c> name matching.
-/// 3. Problem 8 <c>&lt;returns&gt;</c> and <c>&lt;value&gt;</c> rules (rejecting <c>&lt;returns&gt;</c> on
-///    <c>void</c>, bare <c>Task</c>/<c>ValueTask</c>, properties, indexers, constructors).
-/// 4. C# <c>&lt;see langword="..."/&gt;</c> allowlist (rejecting literal values like <c>0.0</c>).
-/// 5. Zero markdown backticks (<c>`</c>) in emitted XML prose.
-/// 6. Valid managed element IDs and non-ignored section targets.
+/// Validates generated and analyzed documentation responses against per-member applicability rules and section policies, returning a <see cref="Layer1ValidationResult"/> that lists any violations. Validation covers section tags, required and duplicate sections, parameter and type parameter names, allowlisting of langword keyword values, and Roslyn XML diagnostics on rendered output.
 /// </summary>
 public sealed class Layer1XmlValidator
 {
@@ -45,6 +43,18 @@ public sealed class Layer1XmlValidator
         "event", "operator", "implicit", "explicit"
     };
 
+    /// <summary>
+    /// Validates a generated documentation response for <paramref name="member"/> against its applicable sections and effective section policies, reporting every violation found. Throws <see cref="ArgumentNullException"/> if <paramref name="member"/> or <paramref name="response"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="member">
+    /// The target member whose symbol, declaration, and effective section policies determine which sections are permitted and required.
+    /// </param>
+    /// <param name="response">
+    /// The generated documentation response to validate, including its <c>use_inheritdoc</c> flag and sections.
+    /// </param>
+    /// <returns>
+    /// A <see cref="Layer1ValidationResult"/> whose <c>IsValid</c> is <see langword="true"/> only when no validation errors were found, with all error messages listed in <c>Errors</c>.
+    /// </returns>
     public Layer1ValidationResult ValidateGenerateResponse(TargetMember member, GenerateDocResponse response)
     {
         ArgumentNullException.ThrowIfNull(member);
@@ -233,6 +243,18 @@ public sealed class Layer1XmlValidator
         return new Layer1ValidationResult(errors.Count == 0, errors);
     }
 
+    /// <summary>
+    /// Validates the claims and proposed edits in <paramref name="response"/> against the applicability rules, managed element identifiers, section policies, and XML fragment rules for <paramref name="member"/>. Returns a result that is valid only when no validation errors are reported.
+    /// </summary>
+    /// <param name="member">
+    /// The target member whose applicable sections, managed element identifiers, and effective section policies are used for validation. Must not be <see langword="null"/>; otherwise <see cref="ArgumentNullException"/> is thrown.
+    /// </param>
+    /// <param name="response">
+    /// The analysis response containing claims and proposed edits to validate. Must not be <see langword="null"/>; otherwise <see cref="ArgumentNullException"/> is thrown.
+    /// </param>
+    /// <returns>
+    /// A <see cref="Layer1ValidationResult"/> whose <c>IsValid</c> is <see langword="true"/> when no errors were found, and whose errors list describes each rejected claim or edit.
+    /// </returns>
     public Layer1ValidationResult ValidateAnalyzeResponse(TargetMember member, AnalyzeDocResponse response)
     {
         ArgumentNullException.ThrowIfNull(member);
@@ -324,7 +346,7 @@ public sealed class Layer1XmlValidator
                     errors.Add($"Edit '{edit.Action}' for <typeparam name=\"{edit.Name}\"> does not match any type parameter on '{member.Symbol.Name}'.");
                 }
 
-                if (docSection == DocSection.Returns && edit.Action == "add_section" &&
+                if (docSection == DocSection.Returns &&
                     !applicability.ReturnsRequiredWhenPolicyRequired)
                 {
                     errors.Add("Forbidden <returns> added on void, bare Task/ValueTask, property, indexer, constructor, type, field, or event.");
@@ -358,7 +380,9 @@ public sealed class Layer1XmlValidator
 
     private static void ValidateXmlFragmentContent(string tag, string? name, string rawContent, List<string> errors)
     {
-        var sanitized = WriteTimeNormalizer.SanitizeInnerXml(rawContent);
+        var sanitized = WriteTimeNormalizer.UnwrapOuterTagIfPresent(
+            WriteTimeNormalizer.SanitizeInnerXml(rawContent),
+            tag);
 
         // Rule 5: Reject markdown backticks in emitted XML prose.
         if (sanitized.Contains('`'))

@@ -11,22 +11,25 @@ using ReScribe.Core.Workspace;
 
 namespace ReScribe.Core.Context;
 
+/// <summary>
+/// Immutable options that control the depth and token budget used when building a context packet. <see cref="Default"/> uses the defaults defined by <c>TokenBudgetEstimator</c>.
+/// </summary>
+/// <param name="MaxDepth">Maximum depth of context to include in the packet.</param>
+/// <param name="SoftTokenTarget">Preferred token budget for the packet.</param>
+/// <param name="HardTokenCap">Upper token limit that the packet is not intended to exceed.</param>
 public sealed record ContextPacketOptions(
     int MaxDepth = TokenBudgetEstimator.DefaultMaxDepth,
     int SoftTokenTarget = TokenBudgetEstimator.DefaultSoftTokenTarget,
     int HardTokenCap = TokenBudgetEstimator.DefaultHardTokenCap)
 {
+    /// <summary>
+    /// Gets a shared instance of <see cref="ContextPacketOptions"/> constructed with the default maximum depth, soft token target, and hard token cap.
+    /// </summary>
     public static ContextPacketOptions Default { get; } = new();
 }
 
 /// <summary>
-/// Builds a deterministic Problem 3 semantic context packet for a single <see cref="TargetMember"/>
-/// from the live Roslyn <see cref="Compilation"/>:
-/// - Target member declaration, body (never truncated), managed E0..En XML elements, and Roslyn structural findings.
-/// - Containing type header + only the fields/properties referenced by the target member.
-/// - Inherited contract documentation (override / interface) with ordinal parameter remapping.
-/// - Optional expired affirmation reason hint.
-/// - BFS callee expansion (depth &lt;= 3, deterministic DocId tie-break, 4K soft / 6K hard token budget).
+/// Builds a prompt-ready context packet for a target member by assembling its declaration, containing type header, referenced fields and properties, inherited contract, and bounded callee expansions. Callee expansion is limited by the token budget in the supplied options, and omitted callees are reported in the payload and dependency entries.
 /// </summary>
 public sealed class ContextPacketBuilder
 {
@@ -76,6 +79,30 @@ public sealed class ContextPacketBuilder
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes
             | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
+    /// <summary>
+    /// Builds a <see cref="ContextPacket"/> for <paramref name="target"/> containing its declaration, containing-type context, inherited contract when applicable, and referenced callee dependencies, using <paramref name="semanticModel"/> and <paramref name="compilation"/> for symbol resolution. Throws <see cref="ArgumentNullException"/> if <paramref name="target"/>, <paramref name="semanticModel"/>, or <paramref name="compilation"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="target">
+    /// The target member whose declaration, managed XML elements, and structural findings are included in the packet.
+    /// </param>
+    /// <param name="semanticModel">
+    /// The semantic model used to resolve symbols referenced by the target member and its callees.
+    /// </param>
+    /// <param name="compilation">
+    /// The compilation used to resolve inherited documentation and to supply per-compilation caches for callee expansion.
+    /// </param>
+    /// <param name="expiredAffirmationReason">
+    /// An optional reason appended as an expired affirmation hint when it is not empty or white space; it is trimmed before inclusion.
+    /// </param>
+    /// <param name="options">
+    /// The token budget and traversal limits applied to callee expansion, or <see langword="null"/> to use the default options.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token that cancels callee traversal; cancellation is observed during expansion and throws <see cref="System.OperationCanceledException"/>.
+    /// </param>
+    /// <returns>
+    /// A <see cref="ContextPacket"/> containing the prompt payload, canonical target code and existing XML, sorted dependency entries, and whether callee expansion was truncated for the token budget.
+    /// </returns>
     public ContextPacket Build(
         TargetMember target,
         SemanticModel semanticModel,

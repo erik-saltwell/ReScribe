@@ -10,12 +10,13 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace ReScribe.Core.Canonicalization;
 
 /// <summary>
-/// Production port of Spike 13 Candidate B: Roslyn Token-Stream Canonicalizer.
-/// Streams length-prefixed UTF-8 token payloads, non-#region directives, and enclosing parse/directive
-/// context directly into SHA-256 with zero AST rewriting and zero external formatting dependencies.
+/// Provides static methods that compute a deterministic SHA-256 hash and a canonical text representation of a Roslyn declaration node, incorporating its normalized tokens, preprocessor directive context derived from the syntax tree, and parse options. Ordinary comments are included only when <paramref name="includeOrdinaryComments"/> is requested by the caller of the relevant member, and the canonicalizer version is exposed as <see cref="CanonicalizerVersion"/>.
 /// </summary>
 public static class CodeCanonicalizer
 {
+    /// <summary>
+    /// Identifies the version of the code canonicalization rules, <c>code-v1</c>, applied by <see cref="CodeCanonicalizer"/> when producing canonical code output.
+    /// </summary>
     public const string CanonicalizerVersion = "code-v1";
 
     private static readonly ConditionalWeakTable<CSharpParseOptions, CachedParseOptionsStrings> ParseOptionsCache = new();
@@ -23,6 +24,19 @@ public static class CodeCanonicalizer
 
     private sealed record CachedParseOptionsStrings(string EnclosingPrefix, string ParseOptionsHeader);
 
+    /// <summary>
+    /// Computes a lowercase hexadecimal SHA-256 hash of the canonical form of <paramref name="declarationNode"/> combined with its enclosing directive context from <paramref name="parseOptions"/>. Throws <see cref="ArgumentNullException"/> if <paramref name="declarationNode"/> or <paramref name="parseOptions"/> is <c>null</c>.
+    /// </summary>
+    /// <param name="declarationNode">
+    /// The syntax node to hash. A variable declarator of a field is normalized to its containing field declaration before hashing.
+    /// </param>
+    /// <param name="parseOptions">
+    /// The C# parse options whose language version and preprocessor symbols contribute to the hash.
+    /// </param>
+    /// <param name="includeOrdinaryComments">
+    /// <c>true</c> to include single-line and multi-line ordinary comments in the hash; <c>false</c> to ignore them.
+    /// </param>
+    /// <returns>A 64-character lowercase hexadecimal string representing the SHA-256 digest.</returns>
     public static string ComputeHash(
         SyntaxNode declarationNode,
         CSharpParseOptions parseOptions,
@@ -52,6 +66,21 @@ public static class CodeCanonicalizer
         return Convert.ToHexStringLower(digest);
     }
 
+    /// <summary>
+    /// Returns the canonical text form of <paramref name="declarationNode"/>, consisting of the enclosing directive context, a <c>---</c> separator, and one line per token that includes its kind and payload along with relevant directive trivia. A variable declarator within a field declaration is normalized to the enclosing field declaration. Throws <see cref="ArgumentNullException"/> if <paramref name="declarationNode"/> or <paramref name="parseOptions"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="declarationNode">
+    /// The syntax node to canonicalize. A variable declarator whose parent is a field declaration is replaced by that field declaration.
+    /// </param>
+    /// <param name="parseOptions">
+    /// The parse options whose language version and preprocessor symbols are included in the enclosing context.
+    /// </param>
+    /// <param name="includeOrdinaryComments">
+    /// <see langword="true"/> to include single-line and multi-line ordinary comments in the output; otherwise, <see langword="false"/>.
+    /// </param>
+    /// <returns>
+    /// The newline-delimited canonical representation of the node, with each line terminated by a newline character.
+    /// </returns>
     public static string GetCanonicalRepresentation(
         SyntaxNode declarationNode,
         CSharpParseOptions parseOptions,
@@ -79,6 +108,18 @@ public static class CodeCanonicalizer
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Builds the canonical enclosing-context text for <paramref name="declarationNode"/> from the parse options and the preprocessor directives in its syntax tree that precede the node's start position.
+    /// </summary>
+    /// <param name="declarationNode">
+    /// The syntax node whose position determines which preprocessor directives apply. Directives starting at or after its start are excluded.
+    /// </param>
+    /// <param name="parseOptions">
+    /// The C# parse options whose language version and preprocessor symbol names are included in the returned text.
+    /// </param>
+    /// <returns>
+    /// Newline-terminated text beginning with version, language version, and sorted preprocessor symbol lines, followed by a nullable=&lt;state&gt; line (<c>default</c> when no preceding nullable directive exists), and optional if= and pragma= lines. When the node has no syntax tree, only the leading version, language version, and symbol lines are returned.
+    /// </returns>
     public static string ExtractEnclosingDirectiveContext(SyntaxNode declarationNode, CSharpParseOptions parseOptions)
     {
         var cachedOpts = GetCachedParseOptions(parseOptions);
@@ -154,6 +195,13 @@ public static class CodeCanonicalizer
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Returns the parse-options header string that identifies the canonicalizer version, language version, and sorted preprocessor symbols of <paramref name="parseOptions"/>. Results are computed once per distinct <paramref name="parseOptions"/> instance and reused on later calls.
+    /// </summary>
+    /// <param name="parseOptions">The C# parse options whose header is extracted.</param>
+    /// <returns>
+    /// A pipe-delimited header string containing the canonicalizer version, language version, and semicolon-free comma-separated preprocessor symbols.
+    /// </returns>
     public static string ExtractParseOptionsHeader(CSharpParseOptions parseOptions) =>
         GetCachedParseOptions(parseOptions).ParseOptionsHeader;
 
@@ -191,10 +239,26 @@ public static class CodeCanonicalizer
             return list.Count == 0 ? [] : list;
         });
 
+    /// <summary>
+    /// Determines whether <paramref name="trivia"/> is a single-line or multi-line XML documentation comment trivia.
+    /// </summary>
+    /// <param name="trivia">The syntax trivia to test.</param>
+    /// <returns>
+    /// <see langword="true"/> if <paramref name="trivia"/> is a <c>SingleLineDocumentationCommentTrivia</c> or <c>MultiLineDocumentationCommentTrivia</c> kind; otherwise, <see langword="false"/>.
+    /// </returns>
     public static bool IsDocCommentTrivia(SyntaxTrivia trivia) =>
         trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) ||
         trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia);
 
+    /// <summary>
+    /// Returns the text of the descendant tokens of <paramref name="directiveNode"/> joined by single spaces, excluding end-of-directive tokens. Tokens are read from the node itself without descending into trivia.
+    /// </summary>
+    /// <param name="directiveNode">
+    /// The preprocessor directive syntax node whose descendant tokens are rendered.
+    /// </param>
+    /// <returns>
+    /// A string containing the token texts of <paramref name="directiveNode"/> separated by single space characters, or an empty string when no tokens remain after exclusions.
+    /// </returns>
     public static string CanonicalizeDirectiveTokens(SyntaxNode directiveNode)
     {
         var sb = new StringBuilder();

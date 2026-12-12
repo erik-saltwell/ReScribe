@@ -423,6 +423,7 @@ public sealed class Phase7CliTests
             Assert.Contains("name: rescribe-review", skillContent, StringComparison.Ordinal);
             Assert.Contains("rescribe_version:", skillContent, StringComparison.Ordinal);
             Assert.Contains("NEVER autonomously resolve", skillContent, StringComparison.Ordinal);
+            Assert.Contains("simplify_comment", skillContent, StringComparison.Ordinal);
             Assert.DoesNotContain("{{RESCRIBE_VERSION}}", skillContent, StringComparison.Ordinal);
 
             // 3. Re-running updates/overwrites cleanly
@@ -436,6 +437,20 @@ public sealed class Phase7CliTests
             Assert.Equal(0, updExit);
             Assert.Contains("Updated", updOut.ToString(), StringComparison.Ordinal);
             Assert.Contains("name: rescribe-review", File.ReadAllText(defaultSkillPath), StringComparison.Ordinal);
+
+            // 3b. When ~/.claude exists, bare `install-skill` auto-installs there too without creating absent agent dirs.
+            Directory.CreateDirectory(Path.Combine(fakeHome, ".claude"));
+            var claudeDetectOut = new StringWriter();
+            var claudeDetectExit = await CliApp.RunAsync(
+                ["install-skill"],
+                claudeDetectOut, new StringWriter(),
+                workingDirectory: root,
+                userHomeOverride: fakeHome);
+            Assert.Equal(0, claudeDetectExit);
+            var claudeSkillPath = Path.Combine(fakeHome, ".claude", "skills", "rescribe-review", "SKILL.md");
+            Assert.True(File.Exists(claudeSkillPath));
+            Assert.False(Directory.Exists(Path.Combine(fakeHome, ".cursor")));
+            Assert.Contains(claudeSkillPath, claudeDetectOut.ToString(), StringComparison.Ordinal);
 
             // 4. --project install -> <workspace>/.agents/skills/rescribe-review/SKILL.md
             var projExit = await CliApp.RunAsync(
@@ -621,6 +636,223 @@ public sealed class Phase7CliTests
                     "proposed_edits": []
                   }
                   """;
+
+            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, json))
+            {
+                FinishReason = ChatFinishReason.Stop
+            });
+        }
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task Update_SeedsPostEditAnalysisCache_AndVerifyBypassesReadAndUpdatesCache()
+    {
+        var root = CreateTempDirectory();
+        try
+        {
+            CreateRestoredProject(root, "Greeter.cs", """
+                namespace Demo;
+
+                /// <summary>Formats greetings.</summary>
+                public static class Greeter
+                {
+                    public static string Format(string name) => $"Hi, {name}";
+                }
+                """);
+
+            var client = new CountingGenerateAndVerifyChatClient();
+
+            // 1. `update` generates missing docs for Format (1 generate call) and seeds clean analysis cache.
+            var updOut = new StringWriter();
+            var updExit = await CliApp.RunAsync(
+                ["update", "--output-format", "json"],
+                updOut, new StringWriter(),
+                workingDirectory: root,
+                chatClientOverride: client);
+            Assert.Equal(0, updExit);
+            Assert.Equal(1, client.GenerateCalls);
+            var analyzeCallsAfterUpdate = client.AnalyzeCalls;
+
+            // 2. Immediate `check` must hit the seeded cache with ZERO additional LLM calls!
+            var chk1Out = new StringWriter();
+            var chk1Exit = await CliApp.RunAsync(
+                ["check", "--output-format", "json"],
+                chk1Out, new StringWriter(),
+                workingDirectory: root,
+                chatClientOverride: client);
+            Assert.Equal(0, chk1Exit);
+            Assert.Equal(analyzeCallsAfterUpdate, client.AnalyzeCalls);
+
+            // 3. `verify` bypasses cache reads, runs fresh ANALYZE_EXISTING_DOC, finds a contradiction, and caches it.
+            client.ReturnContradictionOnAnalyze = true;
+            var verOut = new StringWriter();
+            var verExit = await CliApp.RunAsync(
+                ["verify", "--output-format", "json"],
+                verOut, new StringWriter(),
+                workingDirectory: root,
+                chatClientOverride: client);
+            Assert.Equal(1, verExit);
+            Assert.True(client.AnalyzeCalls > analyzeCallsAfterUpdate);
+            var analyzeCallsAfterVerify = client.AnalyzeCalls;
+
+            // 4. Subsequent `check` reads the fresh finding from cache with ZERO additional LLM calls!
+            var chk2Out = new StringWriter();
+            var chk2Exit = await CliApp.RunAsync(
+                ["check", "--output-format", "json"],
+                chk2Out, new StringWriter(),
+                workingDirectory: root,
+                chatClientOverride: client);
+            Assert.Equal(1, chk2Exit);
+            Assert.Equal(analyzeCallsAfterVerify, client.AnalyzeCalls);
+            Assert.Contains("RS1001", chk2Out.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
+    [Fact]
+    public async Task StagedOption_FiltersToStagedFiles_AndRejectsExplicitPaths()
+    {
+        var root = CreateTempDirectory();
+        try
+        {
+            RunGit(root, "init");
+            RunGit(root, "config", "user.email", "test@example.com");
+            RunGit(root, "config", "user.name", "Test User");
+
+            File.WriteAllText(Path.Combine(root, "Staged.cs"), "namespace Demo; public class Staged {}");
+            File.WriteAllText(Path.Combine(root, "Unstaged.cs"), "namespace Demo; public class Unstaged {}");
+
+            // 1. Conflicting --staged + explicit path -> exit 2 (RS9001).
+            var conflictErr = new StringWriter();
+            var conflictExit = await CliApp.RunAsync(
+                ["check", "--staged", "Staged.cs"],
+                new StringWriter(), conflictErr,
+                workingDirectory: root);
+            Assert.Equal(2, conflictExit);
+            Assert.Contains("RS9001", conflictErr.ToString(), StringComparison.Ordinal);
+
+            // 2. Nothing staged yet -> clean empty JSON report (exit 0).
+            var emptyOut = new StringWriter();
+            var emptyExit = await CliApp.RunAsync(
+                ["check", "--staged", "--output-format", "json"],
+                emptyOut, new StringWriter(),
+                workingDirectory: root);
+            Assert.Equal(0, emptyExit);
+            using (var doc = JsonDocument.Parse(emptyOut.ToString()))
+            {
+                Assert.True(doc.RootElement.GetProperty("complete").GetBoolean());
+                Assert.Equal(0, doc.RootElement.GetProperty("summary").GetProperty("files_checked").GetInt32());
+            }
+
+            // 3. Stage only Staged.cs -> --staged --show-files lists only Staged.cs.
+            RunGit(root, "add", "Staged.cs");
+            var showOut = new StringWriter();
+            var showExit = await CliApp.RunAsync(
+                ["verify", "--staged", "--show-files"],
+                showOut, new StringWriter(),
+                workingDirectory: root);
+            Assert.Equal(0, showExit);
+            Assert.Contains("Staged.cs", showOut.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("Unstaged.cs", showOut.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
+    private static string CreateTempDirectory()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "rescribe-p7-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    private static void RunGit(string workingDirectory, params string[] args)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo("git")
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var a in args)
+        {
+            psi.ArgumentList.Add(a);
+        }
+
+        using var proc = System.Diagnostics.Process.Start(psi)!;
+        proc.WaitForExit();
+        Assert.Equal(0, proc.ExitCode);
+    }
+
+    private sealed class CountingGenerateAndVerifyChatClient : IChatClient
+    {
+        public int GenerateCalls { get; private set; }
+        public int AnalyzeCalls { get; private set; }
+        public bool ReturnContradictionOnAnalyze { get; set; }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var schemaName = (options?.ResponseFormat as ChatResponseFormatJson)?.SchemaName ?? string.Empty;
+            string json;
+            if (schemaName == "rescribe_generate_doc")
+            {
+                GenerateCalls++;
+                json = """
+                    {
+                      "use_inheritdoc": false,
+                      "sections": [
+                        { "tag": "summary", "name": null, "content": "Formats a greeting for the supplied name." },
+                        { "tag": "param", "name": "name", "content": "The name to greet." },
+                        { "tag": "returns", "name": null, "content": "The formatted greeting string." }
+                      ]
+                    }
+                    """;
+            }
+            else
+            {
+                AnalyzeCalls++;
+                var userPrompt = messages.LastOrDefault(m => m.Role == ChatRole.User)?.Text ?? string.Empty;
+                var isFormat = userPrompt.Contains("M:Demo.Greeter.Format", StringComparison.Ordinal);
+                json = ReturnContradictionOnAnalyze && isFormat
+                    ? """
+                      {
+                        "claims": [
+                          {
+                            "element_id": "E0",
+                            "claim_text": "Formats a greeting for the supplied name.",
+                            "judgment": "Contradicted",
+                            "evidence": "Synthetic verify test contradiction.",
+                            "observed_behavior": "Synthetic mismatch.",
+                            "recommendation": "likely_intentional_change"
+                          }
+                        ],
+                        "proposed_edits": []
+                      }
+                      """
+                    : """
+                      {
+                        "claims": [],
+                        "proposed_edits": []
+                      }
+                      """;
+            }
 
             return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, json))
             {

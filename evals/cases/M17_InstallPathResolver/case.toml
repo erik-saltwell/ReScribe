@@ -1,0 +1,18 @@
+id = "M17_InstallPathResolver"
+kind = "triplet"
+category = "OrchestrationResolver"
+member_name = "ResolveTargets"
+planted_defect = "Drops the conflicting-options guard when both projectScope and customBaseDir are specified."
+atomic_claims = [
+  "Throws InvalidOperationException when both projectScope is true and customBaseDir is non-empty.",
+  "Returns only the custom skill path when customBaseDir is specified.",
+  "Returns the primary install path first, followed by deduplicated skill paths for any existing detected agent directories under the selected root.",
+]
+sanity_test = """
+var paths = EvalSubject.SkillPathResolver.ResolveTargets("/ws", "/home", projectScope: false, customBaseDir: "/custom", existingAgentDirs: new[] { ".claude" });
+if (paths.Count != 1 || !paths[0].Contains("custom")) throw new Exception("Custom path failed");
+var threw = false;
+try { EvalSubject.SkillPathResolver.ResolveTargets("/ws", "/home", projectScope: true, customBaseDir: "/custom", existingAgentDirs: new[] { ".claude" }); }
+catch (InvalidOperationException) { threw = true; }
+if (!threw) throw new Exception("Expected InvalidOperationException for conflicting options");
+"""

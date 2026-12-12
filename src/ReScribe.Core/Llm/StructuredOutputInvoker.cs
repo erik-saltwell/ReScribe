@@ -4,6 +4,22 @@ using Microsoft.Extensions.AI;
 
 namespace ReScribe.Core.Llm;
 
+/// <summary>
+/// Specifies the model selection, retry limits, request timeout, and backoff settings for a structured LLM invocation.
+/// </summary>
+/// <param name="ModelId">
+/// The model identifier to use for the invocation, or <see langword="null"/> when not specified.
+/// </param>
+/// <param name="MaxTransientRetries">
+/// The maximum number of retries for transient failures. Defaults to <c>3</c>.
+/// </param>
+/// <param name="MaxSchemaRetries">
+/// The maximum number of retries when the structured response does not match the expected schema. Defaults to <c>2</c>.
+/// </param>
+/// <param name="RequestTimeout">The request timeout, or <see langword="null"/> when not specified.</param>
+/// <param name="BaseBackoff">
+/// The base delay used for retry backoff, or <see langword="null"/> when not specified.
+/// </param>
 public sealed record StructuredInvocationOptions(
     string? ModelId = null,
     int MaxTransientRetries = 3,
@@ -11,6 +27,19 @@ public sealed record StructuredInvocationOptions(
     TimeSpan? RequestTimeout = null,
     TimeSpan? BaseBackoff = null);
 
+/// <summary>
+/// Represents the outcome of a structured LLM invocation, carrying the parsed <paramref name="Value"/>, the raw JSON response, the number of attempts made, and optional input and output token counts.
+/// </summary>
+/// <typeparam name="T">The type of the parsed value produced by the invocation.</typeparam>
+/// <param name="Value">The parsed result value.</param>
+/// <param name="RawJson">The raw JSON text returned by the model.</param>
+/// <param name="Attempts">The number of invocation attempts made to obtain <paramref name="Value"/>.</param>
+/// <param name="InputTokens">
+/// The number of input tokens consumed, or <see langword="null"/> if not reported.
+/// </param>
+/// <param name="OutputTokens">
+/// The number of output tokens produced, or <see langword="null"/> if not reported.
+/// </param>
 public sealed record StructuredInvocationResult<T>(
     T Value,
     string RawJson,
@@ -19,18 +48,22 @@ public sealed record StructuredInvocationResult<T>(
     long? OutputTokens = null);
 
 /// <summary>
-/// Executes structured-output <see cref="IChatClient"/> calls with:
-/// - Native <see cref="ChatResponseFormat.ForJsonSchema"/> plus markdown-fence-stripped JSON fallback
-///   for non-strict local models (up to <c>MaxSchemaRetries</c> correction turns).
-/// - Bounded exponential backoff with jitter honoring <c>Retry-After</c> on transient 429/5xx/timeout errors.
-/// - Immediate <see cref="LlmFailureException"/> (<c>RS9003</c>) on refusals (<c>ContentFilter</c>),
-///   truncations (<c>Length</c>), or retry exhaustion.
+/// Invokes an <see cref="Microsoft.Extensions.AI.IChatClient"/> to obtain a JSON response conforming to a supplied response format, retrying transient provider failures and schema-invalid responses with correction turns, and deserializing the result into <typeparamref name="T"/>. Throws <see cref="LlmFailureException"/> on content-filter refusals, truncated responses, non-transient provider errors, or when schema-valid JSON is not produced within the allowed attempts.
 /// </summary>
 public sealed class StructuredOutputInvoker
 {
     private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
     private readonly Func<double> _jitterRandom;
 
+    /// <summary>
+    /// Creates an invoker that uses the supplied delay and jitter sources, substituting <see cref="System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken)"/> and a shared random number generator when they are omitted.
+    /// </summary>
+    /// <param name="delayAsync">
+    /// The delay function invoked with a time span and cancellation token to wait between attempts. When <see langword="null"/>, waits using <see cref="System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken)"/>.
+    /// </param>
+    /// <param name="jitterRandom">
+    /// The function that supplies a random value used to add jitter to delays. When <see langword="null"/>, uses a value from <see cref="System.Random.Shared"/> via <see cref="System.Random.NextDouble"/>.
+    /// </param>
     public StructuredOutputInvoker(
         Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
         Func<double>? jitterRandom = null)
@@ -39,6 +72,28 @@ public sealed class StructuredOutputInvoker
         _jitterRandom = jitterRandom ?? (() => Random.Shared.NextDouble());
     }
 
+    /// <summary>
+    /// Sends the conversation to <paramref name="chatClient"/> with the JSON response format and deserializes the reply into <typeparamref name="T"/>. When the reply is not valid JSON for the schema, feeds the error back to the model for a correction turn, up to <see cref="StructuredInvocationOptions.MaxSchemaRetries"/> times. Throws <see cref="ArgumentNullException"/> if <paramref name="chatClient"/>, <paramref name="initialMessages"/>, or <paramref name="responseFormat"/> is <see langword="null"/>, and <see cref="LlmFailureException"/> if the response is refused, truncated, or still invalid after all schema retries.
+    /// </summary>
+    /// <typeparam name="T">The reference type that the model's JSON response is deserialized into.</typeparam>
+    /// <param name="chatClient">
+    /// The chat client used to send each request. Must not be <see langword="null"/>.
+    /// </param>
+    /// <param name="initialMessages">
+    /// The starting conversation messages. The list is copied and is not modified. Must not be <see langword="null"/>.
+    /// </param>
+    /// <param name="responseFormat">
+    /// The JSON response format requested from the model. Its schema name appears in failure messages. Must not be <see langword="null"/>.
+    /// </param>
+    /// <param name="options">
+    /// The model, retry, and timeout settings, or <see langword="null"/> to use default settings.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The token that cancels the invocation. User cancellation propagates as <see cref="System.OperationCanceledException"/>.
+    /// </param>
+    /// <returns>
+    /// A <see cref="StructuredInvocationResult{T}"/> containing the parsed value, its canonical JSON, the total number of attempts, and accumulated input and output token counts, each <see langword="null"/> when zero.
+    /// </returns>
     public async Task<StructuredInvocationResult<T>> InvokeAsync<T>(
         IChatClient chatClient,
         IReadOnlyList<ChatMessage> initialMessages,
@@ -214,6 +269,22 @@ public sealed class StructuredOutputInvoker
         throw lastError ?? new LlmFailureException("LLM retries exhausted.", isTransient: true);
     }
 
+    /// <summary>
+    /// Computes the delay before the next retry attempt, preferring a positive <paramref name="retryAfter"/> value clamped to the cap, and otherwise using exponential backoff with added jitter that is limited to the cap.
+    /// </summary>
+    /// <param name="attempt">The zero-based retry attempt number used as the exponent of the backoff growth.</param>
+    /// <param name="baseBackoff">
+    /// The base delay scaled by a power of two for each attempt and by jitter when no positive <paramref name="retryAfter"/> is supplied.
+    /// </param>
+    /// <param name="retryAfter">
+    /// An optional server-requested delay. When it is greater than <see cref="System.TimeSpan.Zero"/>, it is returned, clamped to the effective cap; otherwise it is ignored.
+    /// </param>
+    /// <param name="maxCap">
+    /// The upper bound for the returned delay. Values greater than 30 seconds are reduced to 30 seconds.
+    /// </param>
+    /// <returns>
+    /// The delay to wait before the next attempt, at most the effective cap (30 seconds or <paramref name="maxCap"/>, whichever is smaller).
+    /// </returns>
     internal TimeSpan ComputeBackoffDelay(
         int attempt,
         TimeSpan baseBackoff,
@@ -221,6 +292,11 @@ public sealed class StructuredOutputInvoker
         TimeSpan maxCap)
     {
         var cap = maxCap > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : maxCap;
+        if (cap < TimeSpan.Zero)
+        {
+            cap = TimeSpan.Zero;
+        }
+
         if (retryAfter is { } ra && ra > TimeSpan.Zero)
         {
             return ra <= cap ? ra : cap;
@@ -229,9 +305,24 @@ public sealed class StructuredOutputInvoker
         var expMs = baseBackoff.TotalMilliseconds * Math.Pow(2, attempt);
         var jitterMs = _jitterRandom() * baseBackoff.TotalMilliseconds * 0.5;
         var totalMs = Math.Min(cap.TotalMilliseconds, expMs + jitterMs);
-        return TimeSpan.FromMilliseconds(Math.Max(1, totalMs));
+        if (double.IsNaN(totalMs))
+        {
+            // A zero base backoff with an overflowing exponent yields 0 * Infinity = NaN; fall back to the minimum delay.
+            totalMs = 0;
+        }
+
+        return TimeSpan.FromMilliseconds(Math.Min(cap.TotalMilliseconds, Math.Max(1, totalMs)));
     }
 
+    /// <summary>
+    /// Extracts candidate JSON object text from <paramref name="raw"/> by removing markdown code fences and surrounding explanatory prose. Returns <c>string.Empty</c> when <paramref name="raw"/> is <see langword="null"/>, empty, or consists only of white-space characters.
+    /// </summary>
+    /// <param name="raw">
+    /// The model response text that may contain a markdown code fence or explanatory prose around a JSON object.
+    /// </param>
+    /// <returns>
+    /// The text from the first <c>{</c> through the last <c>}</c> when both are present after fence removal, otherwise the trimmed text after fence removal.
+    /// </returns>
     internal static string ExtractJsonObject(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw))

@@ -263,15 +263,15 @@ flowchart LR
 **Goal:** Prove ReScribe in real daily workflows on its own codebase and capture any real-world edge cases back into tests and the evaluation suite.
 
 ### Deliverables
-- [ ] Add a repo [rescribe.toml](rescribe.toml) (configured for `anthropic` / `claude-haiku-5-5` for both dogfooding and day-to-day maintenance, excluding `spikes/`, `evals/`, and `tests/`) and run initial cold onboarding across `src/ReScribe.Core` and `src/ReScribe.Cli` (using `claude-haiku-5-5`).
-- [ ] Exercise the full human review loop end-to-end via `rescribe install-skill` + `rescribe-review`, resolving any surfaced findings via code edit, doc edit, or `rescribe accept`.
-- [ ] Wire a Git pre-commit hook (`rescribe update` on staged `.cs` files) and a CI verification workflow (`rescribe check --output-format json`).
-- [ ] **Real-world regression loop:** Promote any false positive, missed contradiction, or awkward edit discovered during dogfooding into `evals/cases/` or xUnit tests, fix, and re-verify.
+- [x] Add a repo [rescribe.toml](rescribe.toml) (configured for `anthropic` / `claude-haiku-5-5` for both dogfooding and day-to-day maintenance, excluding `spikes/`, `evals/`, and `tests/`) and run initial cold onboarding across `src/ReScribe.Core` and `src/ReScribe.Cli` (73 files, 1,753 edits applied, 0 errors).
+- [x] Exercise the full human review loop end-to-end via `rescribe install-skill` + `rescribe-review`, resolving all surfaced `RS1001` findings via code edit, doc edit, `simplify_comment`, or `rescribe accept`.
+- [x] Wire a Git pre-commit hook ([.githooks/pre-commit](.githooks/pre-commit) running `rescribe update --force-exclude` on staged `.cs` files) and a CI verification workflow ([.github/workflows/ci.yml](.github/workflows/ci.yml) running `dotnet test` + `rescribe check --output-format json`).
+- [x] **Real-world regression loop:** Fixed and added xUnit regression tests for live dogfooding catches (`rescribe auth` isolated credentials store, Anthropic deprecated `temperature` removal, Anthropic `anyOf` JSON schema + null-field validation, stray trailing closing-tag stripping in `WriteTimeNormalizer`/`Layer1XmlValidator`, `install-skill` auto-detection for `.claude`/`.cursor`/`.codex`, Anthropic `max_tokens = 16384` with `4096` legacy fallback, `prompt-v5` contract-worthiness calibration, post-edit analysis cache seeding, `rescribe verify`, `--staged` scoping, and `rescribe-review` `simplify_comment` + progress headers) plus a 3× local pipeline performance pass.
 
 ### Validation & Exit Criteria
-- [ ] `rescribe check` exits `0` across `src/ReScribe.Core` and `src/ReScribe.Cli` after dogfooding onboarding and review.
-- [ ] Warm file-scoped pre-commit hook run on ReScribe completes comfortably within Strategy B+'s latency budget (~2s on cache hit) with zero manual intervention on safe edits.
-- [ ] `dotnet test` passes 100% across `ReScribe.Core.Test` and `ReScribe.Cli.Test` with zero build warnings.
+- [x] `rescribe check` exits `0` across `src/ReScribe.Core` and `src/ReScribe.Cli` after resolving/affirming all `RS1001` review items.
+- [x] Warm file-scoped pre-commit hook run on ReScribe completes comfortably within Strategy B+'s latency budget (`2.05s` on a 52-member file) with zero manual intervention on safe edits.
+- [x] `dotnet test` passes 100% (`180/180`) across `ReScribe.Core.Test` and `ReScribe.Cli.Test` with zero build warnings.
 
 ---
 

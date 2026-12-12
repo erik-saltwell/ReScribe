@@ -4,6 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace ReScribe.Core.Config;
 
+/// <summary>
+/// Matches file system paths against gitignore-style rules rooted at a base directory. Build instances with <see cref="FromGitIgnoreContent(string, string)"/>, <see cref="FromGitIgnoreFile(string)"/>, or <see cref="FromExcludePatterns(string, IEnumerable{string})"/>, then call <see cref="MatchPath(string, bool)"/> to evaluate paths; paths outside the base directory are not matched and return <see langword="null"/>.
+/// </summary>
 public sealed class GitIgnoreMatcher
 {
     private static readonly SearchValues<char> GlobMetaChars = SearchValues.Create("*?[\\");
@@ -16,14 +19,24 @@ public sealed class GitIgnoreMatcher
         _rules = rules;
     }
 
+    /// <summary>
+    /// Gets the full path of the directory that the ignore rules are evaluated relative to, as normalized by <c>Path.GetFullPath</c> when the matcher was created.
+    /// </summary>
     public string BaseDirectory => _baseDirectory;
 
+    /// <summary>Gets a value indicating whether this matcher contains at least one compiled ignore rule.</summary>
     public bool HasRules => _rules.Count > 0;
 
     /// <summary>
-    /// Creates a subtractive exclusion matcher from <c>rescribe.toml</c> and CLI <c>--exclude</c> patterns.
-    /// Negation (<c>!</c>) is rejected with <see cref="ConfigurationException"/> (RS9001).
+    /// Compiles <paramref name="patterns"/> in gitignore-style exclude syntax into a <see cref="GitIgnoreMatcher"/> anchored to <paramref name="baseDirectory"/>. Throws <see cref="ArgumentException"/> if <paramref name="baseDirectory"/> is <see langword="null"/>, empty, or whitespace-only, <see cref="ArgumentNullException"/> if <paramref name="patterns"/> is <see langword="null"/>, or <see cref="ConfigurationException"/> if any pattern is empty, whitespace-only, or begins with <c>!</c>.
     /// </summary>
+    /// <param name="baseDirectory">
+    /// The directory against which relative patterns are matched. Stored as its full absolute path.
+    /// </param>
+    /// <param name="patterns">
+    /// The exclude patterns to compile, in order. Each pattern is trimmed and has backslashes converted to forward slashes. Patterns that reduce to no matchable content are skipped.
+    /// </param>
+    /// <returns>A matcher that evaluates paths against the compiled exclude rules.</returns>
     public static GitIgnoreMatcher FromExcludePatterns(
         string baseDirectory,
         IEnumerable<string> patterns)
@@ -47,8 +60,17 @@ public sealed class GitIgnoreMatcher
     }
 
     /// <summary>
-    /// Parses a standard <c>.gitignore</c> file (supporting comments, blank lines, and <c>!</c> negation).
+    /// Creates a <see cref="GitIgnoreMatcher"/> from gitignore-formatted text, with rules evaluated relative to <paramref name="baseDirectory"/>.
     /// </summary>
+    /// <param name="baseDirectory">
+    /// The directory against which rule paths are resolved. Must not be <see langword="null"/>, empty, or whitespace-only; otherwise <see cref="ArgumentException"/> is thrown.
+    /// </param>
+    /// <param name="content">
+    /// The gitignore text. Throws <see cref="ArgumentNullException"/> if <see langword="null"/>. Blank lines and lines beginning with <c>#</c> are ignored, a leading byte order mark is skipped, unescaped trailing spaces are removed, a leading <c>!</c> negates a rule, and rules that compile to nothing are omitted.
+    /// </param>
+    /// <returns>
+    /// A matcher that applies the parsed rules in the order they appear in <paramref name="content"/>.
+    /// </returns>
     public static GitIgnoreMatcher FromGitIgnoreContent(string baseDirectory, string content)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
@@ -101,6 +123,13 @@ public sealed class GitIgnoreMatcher
         return new GitIgnoreMatcher(baseDirectory, rules);
     }
 
+    /// <summary>
+    /// Creates a <see cref="GitIgnoreMatcher"/> from the gitignore file at <paramref name="gitIgnoreFilePath"/>, with rules resolved relative to the file's containing directory. File access exceptions from reading the file propagate to the caller.
+    /// </summary>
+    /// <param name="gitIgnoreFilePath">
+    /// The path to the gitignore file, resolved to a full path before reading. Its directory becomes the base directory for rule evaluation.
+    /// </param>
+    /// <returns>A matcher that applies the rules parsed from the file's text in the order they appear.</returns>
     public static GitIgnoreMatcher FromGitIgnoreFile(string gitIgnoreFilePath)
     {
         var fullPath = Path.GetFullPath(gitIgnoreFilePath);
@@ -110,10 +139,17 @@ public sealed class GitIgnoreMatcher
     }
 
     /// <summary>
-    /// Evaluates whether <paramref name="fullPath"/> is matched (ignored/excluded) by this matcher.
-    /// Checks ancestor directory segments first so directory-only exclusions (e.g. <c>Migrations/</c>)
-    /// also exclude files inside those directories.
+    /// Evaluates whether <paramref name="fullPath"/> is ignored by the loaded rules, honoring ignored ancestor directories and negated rules, and returns <see langword="null"/> when the path is the base directory, lies outside it, or no rule applies.
     /// </summary>
+    /// <param name="fullPath">
+    /// The path to evaluate. It is resolved to an absolute path before matching, and paths outside the base directory yield <see langword="null"/>.
+    /// </param>
+    /// <param name="isDirectory">
+    /// <see langword="true"/> if <paramref name="fullPath"/> refers to a directory; directory-only rules apply only when this is <see langword="true"/>.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> if an ancestor directory or the path itself is ignored, <see langword="false"/> if the last matching rule re-includes the path, or <see langword="null"/> if no rule matches or there are no rules.
+    /// </returns>
     public bool? MatchPath(string fullPath, bool isDirectory)
     {
         if (_rules.Count == 0)
@@ -123,7 +159,11 @@ public sealed class GitIgnoreMatcher
 
         var normalizedFull = Path.GetFullPath(fullPath);
         var relative = Path.GetRelativePath(_baseDirectory, normalizedFull).Replace('\\', '/');
-        if (relative == "." || relative.StartsWith("../", StringComparison.Ordinal) || relative == "..")
+        // GetRelativePath returns the absolute destination unchanged when the roots differ (for example, another drive).
+        if (relative == "." ||
+            relative.StartsWith("../", StringComparison.Ordinal) ||
+            relative == ".." ||
+            Path.IsPathRooted(relative))
         {
             return null;
         }
@@ -145,6 +185,16 @@ public sealed class GitIgnoreMatcher
         return EvaluateSinglePath(relative, isDirectory);
     }
 
+    /// <summary>
+    /// Returns <see langword="true"/> if <paramref name="fullPath"/> is excluded by the loaded ignore rules, and <see langword="false"/> otherwise, including when no rule applies or the path falls outside the base directory.
+    /// </summary>
+    /// <param name="fullPath">
+    /// The path to evaluate. Relative paths are resolved against the base directory before matching.
+    /// </param>
+    /// <param name="isDirectory">
+    /// <see langword="true"/> if <paramref name="fullPath"/> refers to a directory; directory-only rules apply only in that case.
+    /// </param>
+    /// <returns><see langword="true"/> if the path is excluded, otherwise <see langword="false"/>.</returns>
     public bool IsExcluded(string fullPath, bool isDirectory = false) =>
         MatchPath(fullPath, isDirectory) == true;
 

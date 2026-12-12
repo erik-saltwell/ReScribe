@@ -4,11 +4,18 @@ using ReScribe.Core.Models;
 namespace ReScribe.Cli.Rendering;
 
 /// <summary>
-/// Renders detailed human diagnostics with member identity, claim, observed behavior, evidence,
-/// recommendation, and surrounding source context lines.
+/// Writes a human-readable report of applied edits, findings, and errors to <paramref name="stdout"/>, with source snippets for findings and an optional concise summary line unless <paramref name="quiet"/> is <see langword="true"/>. File paths are shown relative to <paramref name="workingDirectory"/> and styling is applied through <paramref name="color"/>.
 /// </summary>
 public static class FullRenderer
 {
+    /// <summary>
+    /// Writes a human-readable report of <paramref name="report"/> to <paramref name="stdout"/>, listing applied edits, findings with optional source snippets, and operational errors, followed by a run summary line unless <paramref name="quiet"/> is <see langword="true"/>. File paths are displayed relative to <paramref name="workingDirectory"/> where possible, and all decoration is applied through <paramref name="color"/>.
+    /// </summary>
+    /// <param name="stdout">The writer that receives the rendered report.</param>
+    /// <param name="report">The run report whose applied edits, findings, and errors are rendered.</param>
+    /// <param name="workingDirectory">The workspace root used to format file paths for display.</param>
+    /// <param name="quiet">When <see langword="true"/>, suppresses the trailing run summary line.</param>
+    /// <param name="color">The formatter used to apply ANSI decoration to rendered labels and diagnostics.</param>
     public static void Render(
         TextWriter stdout,
         RunReport report,
