@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish-nuget:
+    name: Test, Pack, and Publish to NuGet
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-quality: ga
+
+      - name: Verify tag matches package version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          CSPROJ_VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/ReScribe.Cli/ReScribe.Cli.csproj | head -n 1)"
+          echo "Tag version:    ${TAG_VERSION}"
+          echo "Csproj version: ${CSPROJ_VERSION}"
+          if [[ "${TAG_VERSION}" != "${CSPROJ_VERSION}" ]]; then
+            echo "Error: Git tag '${GITHUB_REF_NAME}' does not match <Version>${CSPROJ_VERSION}</Version> in src/ReScribe.Cli/ReScribe.Cli.csproj." >&2
+            exit 1
+          fi
+
+      - name: Restore
+        run: dotnet restore ReScribe.slnx
+
+      - name: Build
+        run: dotnet build ReScribe.slnx --no-restore -c Release
+
+      - name: Test Core
+        run: dotnet test tests/ReScribe.Core.Test/ReScribe.Core.Test.csproj --no-build -c Release
+
+      - name: Test CLI
+        run: dotnet test tests/ReScribe.Cli.Test/ReScribe.Cli.Test.csproj --no-build -c Release
+
+      - name: Pack ReScribe CLI tool
+        run: dotnet pack src/ReScribe.Cli/ReScribe.Cli.csproj --no-restore -c Release -o ./nupkgs
+
+      - name: NuGet login (Trusted Publishing OIDC)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: eriksalt
+
+      - name: Push package to NuGet.org
+        run: |
+          dotnet nuget push "./nupkgs/ReScribe.*.nupkg" \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate

@@ -301,14 +301,14 @@ flowchart LR
 **Goal:** Package ReScribe as a clean `.NET` tool, verify local and global installation end-to-end, and publish the V1 release to NuGet.
 
 ### Deliverables
-- [ ] Finalize [src/ReScribe.Cli/ReScribe.Cli.csproj](src/ReScribe.Cli/ReScribe.Cli.csproj) NuGet packaging metadata (V1 release version, MIT license, `README.md`, repository URL, tags, release notes, bundled `SKILL.md`, zero unwanted dependencies).
-- [ ] Run `dotnet pack src/ReScribe.Cli -c Release` and inspect the resulting `ReScribe.<version>.nupkg` contents.
-- [ ] Smoke-test both local manifest install (`dotnet tool install --local --add-source ... ReScribe` → `dotnet rescribe check`) and global install (`dotnet tool install -g --add-source ... ReScribe` → `rescribe check`) in a clean temporary `.NET` repository.
-- [ ] Run final pre-release verification across `dotnet test` and `evals/ReScribe.Eval` on the release commit.
+- [x] Finalize [src/ReScribe.Cli/ReScribe.Cli.csproj](src/ReScribe.Cli/ReScribe.Cli.csproj) NuGet packaging metadata (V1 release version, MIT license, `README.md`, repository URL, tags, release notes, bundled `SKILL.md`, zero unwanted dependencies).
+- [x] Run `dotnet pack src/ReScribe.Cli -c Release` and inspect the resulting `ReScribe.<version>.nupkg` contents.
+- [x] Smoke-test both local manifest install (`dotnet tool install --local --add-source ... ReScribe` → `dotnet rescribe check`) and global install (`dotnet tool install -g --add-source ... ReScribe` → `rescribe check`) in a clean temporary `.NET` repository.
+- [x] Run final pre-release verification across `dotnet test` and `evals/ReScribe.Eval` on the release commit.
 - [ ] Publish `ReScribe.<version>.nupkg` to NuGet (`nuget.org`), tag the V1 Git release, and verify live installation from `nuget.org`.
 
 ### Validation & Exit Criteria
-- [ ] `dotnet test` passes 100% across `ReScribe.Core.Test` and `ReScribe.Cli.Test`.
-- [ ] Final `evals/ReScribe.Eval` run passes all Brief §10 targets on the V1 release commit.
-- [ ] Packed `.nupkg` installs and executes cleanly via both `rescribe` and `dotnet rescribe` (local & global).
+- [x] `dotnet test` passes 100% across `ReScribe.Core.Test` and `ReScribe.Cli.Test`.
+- [x] Final `evals/ReScribe.Eval` run passes all Brief §10 targets on the V1 release commit.
+- [x] Packed `.nupkg` installs and executes cleanly via both `rescribe` and `dotnet rescribe` (local & global).
 - [ ] V1 package is live on NuGet and installs cleanly in a fresh environment.

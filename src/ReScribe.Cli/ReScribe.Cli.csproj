@@ -5,12 +5,16 @@
     <PackAsTool>true</PackAsTool>
     <PackageId>ReScribe</PackageId>
     <ToolCommandName>rescribe</ToolCommandName>
-    <Version>0.1.0-alpha.3</Version>
+    <Version>1.0.0</Version>
     <Authors>Erik Saltwell</Authors>
     <Description>LLM-assisted C# XML documentation maintenance CLI for developers and coding agents.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/erik-saltwell/ReScribe</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/erik-saltwell/ReScribe</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <PackageTags>csharp;dotnet;roslyn;xml-documentation;xmldoc;llm;cli;ai;coding-agents</PackageTags>
+    <PackageReleaseNotes>Initial V1.0.0 release: Roslyn-verified C# XML documentation generation and maintenance, RS1001 contract conflict detection, SQLite content-hashed caching, committed affirmations, multi-provider LLM support, and the bundled rescribe-review agent skill.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

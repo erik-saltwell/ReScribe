@@ -81,7 +81,7 @@ Append one JSON object per line with these fields:
 ```json
 {
   "timestamp": "2026-01-01T00:00:00Z",
-  "rescribe_version": "0.1.0",
+  "rescribe_version": "1.0.0",
   "repo": "repo-name",
   "file": "path/to/File.cs",
   "member": "Namespace.Type.Member",
