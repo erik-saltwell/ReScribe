@@ -92,7 +92,7 @@ public static class CliApp
 
         root.Subcommands.Add(CreateAnalysisCommand(
             "verify",
-            "Re-verify existing documentation against code (bypasses cache reads and updates cached findings).",
+            "Re-verify existing documentation against code (read-only; refreshes cached findings).",
             includeUpdateOnlyOptions: false,
             effectiveWorkingDir,
             effectiveEnv,
@@ -515,7 +515,7 @@ public static class CliApp
 
     private static Command CreateAcceptCommand(string workingDirectory, IEnvironmentReader environmentReader)
     {
-        var command = new Command("accept", "Record that a finding is incorrect.");
+        var command = new Command("accept", "Record that a finding is a false positive in .rescribe/affirmations.toml.");
         var findingIdsArg = new Argument<string[]>("finding-ids")
         {
             Description = "One or more finding IDs (e.g., f-9a3c1e4b) to affirm.",
@@ -941,8 +941,8 @@ public static class CliApp
 
     private static Command CreateInstallSkillCommand(string workingDirectory, string? userHomeOverride)
     {
-        var command = new Command("install-skill", "Install or update the rescribe-review agent skill.");
-        var projectOpt = new Option<bool>("--project") { Description = "Install into .agents/skills/rescribe-review/ in the current workspace." };
+        var command = new Command("install-skill", "Install or update the rescribe-review agent skill (user-level by default; auto-detects .claude/.cursor/.codex).");
+        var projectOpt = new Option<bool>("--project") { Description = "Install into the current workspace (.agents/skills and detected agent directories)." };
         var pathOpt = new Option<string?>("--path") { HelpName = "DIR", Description = "Install into a custom agent skills directory." };
         var quietOpt = new Option<bool>("-q", "--quiet") { Description = "Suppress informational output." };
 

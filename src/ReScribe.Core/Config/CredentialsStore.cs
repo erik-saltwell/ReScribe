@@ -135,7 +135,7 @@ public sealed class EmptyCredentialsStore : ICredentialsStore
 }
 
 /// <summary>
-/// File-backed implementation of <see cref="ICredentialsStore"/> that persists per-provider LLM API keys in a TOML file at <see cref="FilePath"/>. The constructor throws <see cref="ArgumentException"/> if <c>filePath</c> is <see langword="null"/>, empty, or whitespace, and stores its full path. <see cref="SetApiKey"/> trims the key and throws <see cref="ConfigurationException"/> if it is empty, and reads of a malformed or unsupported credentials file throw <see cref="ConfigurationException"/>."}],"use_inheritdoc":false}
+/// File-backed implementation of <see cref="ICredentialsStore"/> that persists per-provider LLM API keys in a TOML file at <see cref="FilePath"/>. The constructor throws <see cref="ArgumentException"/> if <c>filePath</c> is <see langword="null"/>, empty, or whitespace, and stores its full path. <see cref="SetApiKey"/> trims the key and throws <see cref="ConfigurationException"/> if it is empty, and reads of a malformed or unsupported credentials file throw <see cref="ConfigurationException"/>.
 /// </summary>
 public sealed class FileCredentialsStore : ICredentialsStore
 {

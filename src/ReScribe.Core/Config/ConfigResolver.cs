@@ -269,7 +269,7 @@ public sealed class ConfigResolver
         if (provider is LlmProviderKind.AzureOpenAi or LlmProviderKind.OpenAiCompatible && llm.Endpoint.Value is null)
         {
             throw new ConfigurationException(
-                $"Provider '{ConfigParsingHelpers.FormatProvider(provider)}' requires '[llm].endpoint' to be configured.");
+                $"Provider '{ConfigParsingHelpers.FormatProvider(provider)}' requires '[llm].endpoint' to be configured in rescribe.toml.");
         }
 
         // Standard cloud providers require their API key env var to be populated; openai-compatible only
@@ -469,7 +469,7 @@ public sealed class ConfigResolver
             endpoint.Value is null)
         {
             throw new ConfigurationException(
-                $"Provider '{ConfigParsingHelpers.FormatProvider(provider.Value.Value)}' requires '[llm].endpoint' to be configured.",
+                $"Provider '{ConfigParsingHelpers.FormatProvider(provider.Value.Value)}' requires '[llm].endpoint' to be configured in rescribe.toml.",
                 provider.Origin.FilePath,
                 provider.Origin.LineNumber);
         }

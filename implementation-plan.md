@@ -2,7 +2,7 @@
 
 **Version:** 1.0  
 **Date:** 2026-12-05  
-**Status:** In Progress (Phase 7 Complete — Ready for Phase 8)  
+**Status:** In Progress (Phase 9 Complete — Ready for Phase 10)  
 **Target Platform:** `.NET 11.0` (`net11.0`, C# 15, Roslyn `5.12.0`)
 
 ## Authoritative Reference Documents
@@ -280,19 +280,19 @@ flowchart LR
 **Goal:** Make ReScribe immediately understandable, trustworthy, and effortless to adopt for other `.NET` developers and coding agents.
 
 ### Deliverables
-- [ ] Author a concise, practical root [README.md](README.md) covering:
+- [x] Author a concise, practical root [README.md](README.md) covering:
   - What ReScribe does (and does not do) — concise value proposition and safety model.
   - Installation (`dotnet tool install -g ReScribe` and local manifest `dotnet tool install --local ReScribe`).
   - 3-minute quickstart (`rescribe.toml`, `ANTHROPIC_API_KEY` env var setup, onboarding and daily maintenance with `claude-haiku-5-5`, plus `gpt-5.4-mini` / `gpt-5.4` alternatives).
   - Empirical model-tier guidance from Phase 6 (cloud mid-tier floor, frontier onboarding, local Ollama tradeoffs).
   - Configuration reference (`rescribe.toml`, `.editorconfig`, CLI precedence, `--show-settings`, `--show-files`).
   - Review & automation workflows (`rescribe install-skill`, `rescribe accept` + `.rescribe/affirmations.toml`, `rescribe stats`, `rescribe clean`, pre-commit hooks, and GitHub Actions CI example).
-- [ ] Audit CLI `--help` descriptions, operational error messages (`RS9001`–`RS9004`), and bundled `rescribe-review` `SKILL.md` for clarity and actionable next steps.
-- [ ] Walk through a clean fresh-repo onboarding following only [README.md](README.md) to catch any missing prerequisite or rough edge.
+- [x] Audit CLI `--help` descriptions, operational error messages (`RS9001`–`RS9004`), and bundled `rescribe-review` `SKILL.md` for clarity and actionable next steps.
+- [x] Walk through a clean fresh-repo onboarding following only [README.md](README.md) to catch any missing prerequisite or rough edge.
 
 ### Validation & Exit Criteria
-- [ ] Every command, flag, config key, and example in [README.md](README.md) is verified against the live CLI.
-- [ ] Fresh-user walkthrough succeeds from scratch without consulting internal design docs.
+- [x] Every command, flag, config key, and example in [README.md](README.md) is verified against the live CLI.
+- [x] Fresh-user walkthrough succeeds from scratch without consulting internal design docs.
 
 ---
 

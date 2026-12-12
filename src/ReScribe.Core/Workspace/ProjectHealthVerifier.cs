@@ -43,7 +43,7 @@ public sealed class ProjectHealthVerifier
         {
             var detail = FindRelevantWorkspaceDiagnostic(project, workspaceDiagnostics);
             throw new WorkspaceLoadException(
-                $"Project '{project.Name}' loaded with zero metadata references (restore or MSBuild design-time build failed).{detail}",
+                $"Project '{project.Name}' loaded with zero metadata references (restore or MSBuild design-time build failed). Run 'dotnet restore' and verify 'dotnet build' succeeds.{detail}",
                 projectLabel);
         }
 

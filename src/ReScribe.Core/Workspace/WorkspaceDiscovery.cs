@@ -168,7 +168,7 @@ public sealed partial class WorkspaceDiscovery
                 }
 
                 throw new WorkspaceLoadException(
-                    $"Could not locate an owning '.csproj' or solution for '{ownership.UnmatchedFiles[0]}'.",
+                    $"Could not locate an owning '.csproj' or solution for '{ownership.UnmatchedFiles[0]}'. Pass '--project PATH' if the file is compiled outside a standard project directory.",
                     ownership.UnmatchedFiles[0]);
             }
 

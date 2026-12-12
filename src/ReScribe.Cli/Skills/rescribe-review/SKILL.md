@@ -86,7 +86,7 @@ Append one JSON object per line with these fields:
   "file": "path/to/File.cs",
   "member": "Namespace.Type.Member",
   "section": "summary",
-  "finding_id": "abc123",
+  "finding_id": "f-9a3c1e4b",
   "diagnostic_id": "RS1001",
   "documented_claim": "...",
   "observed_behavior": "...",
