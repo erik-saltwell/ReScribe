@@ -1,5 +1,8 @@
 # ReScribe
 
+> [!IMPORTANT]
+> ReScribe has moved into the [ReForge](https://github.com/erik-saltwell/ReForge) suite repository (see the [ReScribe documentation in ReForge](https://github.com/erik-saltwell/ReForge/blob/main/docs/rescribe/README.md)). This repository is archived for historical reference.
+
 A `.NET` CLI tool that uses Roslyn and an LLM to keep C# XML documentation comments accurate as code evolves, without silently documenting bugs.
 
 ## Problem Solved
